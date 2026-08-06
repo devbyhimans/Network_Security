@@ -98,6 +98,8 @@ Experiment_18/
 │   └── ⚙️   simulation.js          ← Simulation logic engine
 │
 ├── 📜  myfirewall.sh              ← Bash script to deploy iptables rules
+├── 📜  run_lab.ps1                ← PowerShell script automating the Docker execution
+├── 📄  firewall_results.txt       ← Test output logs from the automated run
 ├── 📚  Lecture18.pdf              ← Avinash Kak lecture notes on Firewalls
 │
 └── 📖  README.md                  ← This file
@@ -177,7 +179,7 @@ docker network create --subnet=10.0.0.0/24 lab_net
 docker run -it --name victim_node --network lab_net --ip 10.0.0.8 --cap-add=NET_ADMIN ubuntu:latest bash
 
 # 3. Inside Victim: Install dependencies
-apt-get update && apt-get install -y iptables iputils-ping netcat-openbsd
+apt-get update && apt-get install -y iptables iputils-ping netcat-openbsd dos2unix
 
 # 4. Launch attacker container (New PowerShell window)
 docker run -it --name attacker_node --network lab_net --ip 10.0.0.3 ubuntu:latest bash
@@ -187,7 +189,7 @@ apt-get update && apt-get install -y iputils-ping netcat-openbsd
 
 # 6. Apply Firewall (on Windows Host)
 docker cp myfirewall.sh victim_node:/root/
-docker exec -it victim_node bash -c "cd /root && chmod +x myfirewall.sh && ./myfirewall.sh"
+docker exec -it victim_node bash -c "cd /root && dos2unix myfirewall.sh && chmod +x myfirewall.sh && ./myfirewall.sh"
 
 # 7. Test from Attacker
 ping -c 2 10.0.0.8       # Should succeed
@@ -213,7 +215,15 @@ No server, no installation, no dependencies beyond a modern browser.
 
 ---
 
-## 10. Results and Observations
+## 10. Troubleshooting & Debugging
+
+**Issue: `./myfirewall.sh: /bin/sh^M: bad interpreter: No such file or directory`**
+- **Cause**: If the `myfirewall.sh` script is cloned or edited on a Windows machine, Git often converts the line endings to Windows format (`CRLF`). Linux containers strictly expect Unix line endings (`LF`). The `^M` represents the invisible carriage return character breaking the script.
+- **Solution**: We install the `dos2unix` utility in Step 3, and run it on the script in Step 6 to silently convert the line endings back to Unix format before executing it.
+
+---
+
+## 11. Results and Observations
 
 | # | Action | Tool/Command | Observed Result |
 |---|--------|--------------|-----------------|
@@ -226,7 +236,7 @@ No server, no installation, no dependencies beyond a modern browser.
 
 ---
 
-## 11. Learning Outcomes
+## 12. Learning Outcomes
 
 - ✅ Understood Linux netfilter framework and `iptables` command syntax.
 - ✅ Created custom user-defined chains (e.g., `myfirewall.rules`).
@@ -237,6 +247,6 @@ No server, no installation, no dependencies beyond a modern browser.
 
 ---
 
-## 12. Disclaimer
+## 13. Disclaimer
 
 > This experiment is conducted in a **fully isolated Docker bridge network** for educational purposes only, as part of the **Avinash Kak Network Security course at Purdue University**. No packets are transmitted to external networks.
