@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Experiment 16 – Docker Network Security Lab Simulation</title>
+  <meta name="description" content="Interactive simulation of a Docker-based network security lab: port scanning and SYN Flood DoS attack simulation between attacker and victim containers."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+<!-- ──────────────────────────── AUTHOR CREDIT BAR ──────────────────────────── -->
+<div style="background:linear-gradient(90deg,rgba(6,182,212,0.15),rgba(139,92,246,0.15));border-bottom:1px solid rgba(6,182,212,0.25);padding:0.45rem 2rem;display:flex;align-items:center;gap:0.75rem;font-family:'Outfit',sans-serif;font-size:0.78rem;">
+  <span style="font-size:1rem;">✨</span>
+  <span style="color:#64748b;">Simulation created by</span>
+  <strong style="background:linear-gradient(90deg,#06b6d4,#8b5cf6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-size:0.88rem;letter-spacing:0.02em;">Himanshu Chaudhary</strong>
+  <span style="color:#334155;margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:0.68rem;">Experiment 16 · Network Security Lab · Avinash Kak, Purdue University</span>
+</div>
+
+<!-- ──────────────────────────── HEADER ──────────────────────────── -->
+<header class="site-header">
+  <div class="header-glow"></div>
+  <div class="header-inner">
+    <div class="header-badge">EXP 16</div>
+    <div class="header-text">
+      <h1>Docker Network Security Lab</h1>
+      <p>Port Scanning &amp; SYN Flood DoS Attack Simulation</p>
+    </div>
+    <div class="header-status" id="globalStatus">
+      <span class="status-dot idle"></span>
+      <span id="statusText">Ready</span>
+    </div>
+  </div>
+</header>
+
+<!-- ──────────────────────────── NETWORK DIAGRAM ──────────────────────────── -->
+<section class="network-diagram-section">
+  <h2 class="section-title">Lab Architecture – Docker Bridge Network</h2>
+  <div class="network-diagram" id="networkDiagram">
+
+    <!-- Host label -->
+    <div class="host-label">Host Machine (Windows)</div>
+
+    <!-- Bridge network band -->
+    <div class="bridge-band">
+      <span class="bridge-label">Docker Bridge Network &nbsp;|&nbsp; <code>lab_net</code> &nbsp;10.0.0.0/24</span>
+    </div>
+
+    <!-- Nodes -->
+    <div class="nodes-row">
+      <div class="node-card attacker-card" id="attackerCard">
+        <div class="node-icon">💀</div>
+        <div class="node-name">Attacker Node</div>
+        <div class="node-ip">10.0.0.3</div>
+        <div class="node-tag">attacker_node</div>
+        <div class="node-caps">NET_RAW · NET_ADMIN</div>
+        <div class="node-indicator" id="attackerIndicator"></div>
+      </div>
+
+      <!-- Packet animation lane -->
+      <div class="packet-lane" id="packetLane">
+        <div class="lane-line"></div>
+        <div class="packets-container" id="packetsContainer"></div>
+        <div class="lane-label" id="laneLabel">Isolated Docker Bridge</div>
+      </div>
+
+      <div class="node-card victim-card" id="victimCard">
+        <div class="node-icon">🖥️</div>
+        <div class="node-name">Victim Node</div>
+        <div class="node-ip">10.0.0.8</div>
+        <div class="node-tag">victim_node</div>
+        <div class="node-caps">Port 8080 (nc)</div>
+        <div class="node-indicator" id="victimIndicator"></div>
+      </div>
+    </div>
+
+    <!-- Stats strip -->
+    <div class="stats-strip" id="statsStrip">
+      <div class="stat-box">
+        <span class="stat-label">Packets Sent</span>
+        <span class="stat-value" id="statPackets">0</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Open Ports Found</span>
+        <span class="stat-value" id="statPorts">0</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Phase</span>
+        <span class="stat-value" id="statPhase">Idle</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Victim Load</span>
+        <span class="stat-value" id="statLoad">Normal</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ──────────────────────────── TABS ──────────────────────────── -->
+<section class="lab-section">
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="setup" id="tabSetup">⚙️ Setup</button>
+    <button class="tab-btn" data-tab="portscan" id="tabPortscan">🔍 Port Scan</button>
+    <button class="tab-btn" data-tab="dos" id="tabDos">💥 DoS Attack</button>
+    <button class="tab-btn" data-tab="capture" id="tabCapture">📡 Packet Capture</button>
+    <button class="tab-btn" data-tab="report" id="tabReport">📋 Report</button>
+  </div>
+
+  <!-- ── SETUP TAB ── -->
+  <div class="tab-content active" id="tab-setup">
+    <div class="two-col">
+      <div class="panel">
+        <h3 class="panel-title">🐳 Docker Environment Setup</h3>
+        <p class="panel-desc">Execute these commands step-by-step to build the isolated lab network.</p>
+        <div class="cmd-list" id="setupCmdList">
+          <div class="cmd-item" data-cmd="docker network create --subnet=10.0.0.0/24 lab_net">
+            <div class="cmd-num">01</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Create Bridge Network</div>
+              <code class="cmd-code">docker network create --subnet=10.0.0.0/24 lab_net</code>
+            </div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="docker run victim_node 10.0.0.8">
+            <div class="cmd-num">02</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Create Victim Container</div>
+              <code class="cmd-code">docker run --name victim_node --network lab_net --ip 10.0.0.8 ubuntu:latest bash</code>
+            </div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="apt install victim">
+            <div class="cmd-num">03</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Install Packages on Victim</div>
+              <code class="cmd-code">apt install -y python3 netcat-openbsd net-tools iputils-ping iproute2</code>
+            </div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="docker run attacker_node 10.0.0.3">
+            <div class="cmd-num">04</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Create Attacker Container</div>
+              <code class="cmd-code">docker run --name attacker_node --network lab_net --ip 10.0.0.3 --cap-add=NET_RAW --cap-add=NET_ADMIN ubuntu:latest bash</code>
+            </div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="apt install attacker">
+            <div class="cmd-num">05</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Install Packages on Attacker</div>
+              <code class="cmd-code">apt install -y python3 python3-pip python3-venv tcpdump net-tools &amp;&amp; pip install scapy</code>
+            </div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="nc -lvkp 8080">
+            <div class="cmd-num">06</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Start TCP Listener on Victim (port 8080)</div>
+              <code class="cmd-code">nc -lvkp 8080</code>
+            </div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="ping 10.0.0.8">
+            <div class="cmd-num">07</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Test Connectivity</div>
+              <code class="cmd-code">ping 10.0.0.8</code>
+            </div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3 class="panel-title">🖥️ Terminal Output</h3>
+        <div class="terminal" id="setupTerminal">
+          <div class="term-header">
+            <span class="term-dot red"></span><span class="term-dot yellow"></span><span class="term-dot green"></span>
+            <span class="term-title">attacker_node:/root#</span>
+          </div>
+          <div class="term-body" id="setupTerminalBody">
+            <div class="term-line prompt">root@attacker_node:~# <span class="cursor">█</span></div>
+          </div>
+        </div>
+        <div class="setup-progress">
+          <div class="progress-label">Setup Progress</div>
+          <div class="progress-bar-outer">
+            <div class="progress-bar-inner" id="setupProgress" style="width:0%"></div>
+          </div>
+          <div class="progress-pct" id="setupProgressPct">0 / 7 steps</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PORT SCAN TAB ── -->
+  <div class="tab-content" id="tab-portscan">
+    <div class="two-col">
+      <div class="panel">
+        <h3 class="panel-title">🔍 Port Scanner Configuration</h3>
+        <div class="form-group">
+          <label for="scanTarget">Target IP</label>
+          <input type="text" id="scanTarget" value="10.0.0.8" class="inp"/>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="scanStart">Start Port</label>
+            <input type="number" id="scanStart" value="8000" class="inp"/>
+          </div>
+          <div class="form-group">
+            <label for="scanEnd">End Port</label>
+            <input type="number" id="scanEnd" value="8100" class="inp"/>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="scanTimeout">Timeout (ms)</label>
+          <input type="number" id="scanTimeout" value="100" class="inp"/>
+        </div>
+        <button class="action-btn scan-btn" id="startScanBtn" onclick="startPortScan()">
+          <span>🔍 Start Port Scan</span>
+        </button>
+        <button class="action-btn reset-btn" onclick="resetScan()">↺ Reset</button>
+
+        <div class="scan-info-box" id="scanInfo">
+          <div class="scan-info-item"><span>Command:</span><code>python3 port_scan.py 10.0.0.8 8000 8100</code></div>
+          <div class="scan-info-item"><span>Method:</span> TCP Connect Scan</div>
+          <div class="scan-info-item"><span>Algorithm:</span> Iterative socket connect with timeout</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3 class="panel-title">🖥️ Scan Terminal</h3>
+        <div class="terminal" id="scanTerminal">
+          <div class="term-header">
+            <span class="term-dot red"></span><span class="term-dot yellow"></span><span class="term-dot green"></span>
+            <span class="term-title">attacker_node:/root# python3 port_scan.py</span>
+          </div>
+          <div class="term-body" id="scanTerminalBody">
+            <div class="term-line prompt">root@attacker_node:~# <span class="cursor">█</span></div>
+          </div>
+        </div>
+        <div class="open-ports-panel" id="openPortsPanel" style="display:none">
+          <h4>📂 openports.txt</h4>
+          <div id="openPortsList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── DOS ATTACK TAB ── -->
+  <div class="tab-content" id="tab-dos">
+    <div class="two-col">
+      <div class="panel">
+        <h3 class="panel-title">💥 SYN Flood DoS Configuration</h3>
+        <div class="dos-warning">
+          ⚠️ <strong>Educational Simulation Only.</strong> This simulates a SYN Flood attack within an isolated Docker environment. Never perform this on real networks.
+        </div>
+        <div class="form-group">
+          <label for="dosSrc">Spoofed Source IP</label>
+          <input type="text" id="dosSrc" value="10.0.0.99" class="inp"/>
+        </div>
+        <div class="form-group">
+          <label for="dosDest">Destination IP (Victim)</label>
+          <input type="text" id="dosDest" value="10.0.0.8" class="inp"/>
+        </div>
+        <div class="form-group">
+          <label for="dosPort">Destination Port</label>
+          <input type="number" id="dosPort" value="8080" class="inp"/>
+        </div>
+        <div class="form-group">
+          <label for="dosCount">Packet Count</label>
+          <input type="number" id="dosCount" value="50" min="10" max="500" class="inp"/>
+        </div>
+        <button class="action-btn dos-btn" id="startDosBtn" onclick="startDoS()">
+          <span>💥 Launch SYN Flood</span>
+        </button>
+        <button class="action-btn reset-btn" onclick="resetDoS()">↺ Reset</button>
+
+        <div class="scan-info-box">
+          <div class="scan-info-item"><span>Script:</span><code>python3 DoS5.py 10.0.0.99 10.0.0.8 8080 50</code></div>
+          <div class="scan-info-item"><span>Attack Type:</span> SYN Flood (TCP Half-Open)</div>
+          <div class="scan-info-item"><span>Tool:</span> Scapy packet crafting</div>
+          <div class="scan-info-item"><span>Flag:</span> SYN (0x02)</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3 class="panel-title">🖥️ Attack Terminal</h3>
+        <div class="terminal" id="dosTerminal">
+          <div class="term-header">
+            <span class="term-dot red"></span><span class="term-dot yellow"></span><span class="term-dot green"></span>
+            <span class="term-title">attacker_node:/root# python3 DoS5.py</span>
+          </div>
+          <div class="term-body" id="dosTerminalBody">
+            <div class="term-line prompt">root@attacker_node:~# <span class="cursor">█</span></div>
+          </div>
+        </div>
+
+        <div class="dos-meter">
+          <div class="meter-label">
+            <span>Victim Connection Table Load</span>
+            <span id="meterPct">0%</span>
+          </div>
+          <div class="meter-outer">
+            <div class="meter-inner" id="dosProgressBar" style="width:0%"></div>
+          </div>
+          <div class="meter-status" id="meterStatus">Victim: Normal Operation</div>
+        </div>
+
+        <div class="packet-breakdown" id="packetBreakdown" style="display:none">
+          <h4>📦 Packet Structure (Scapy)</h4>
+          <div class="packet-layers">
+            <div class="pkt-layer ip-layer">
+              <span class="layer-name">IP Layer</span>
+              <div class="layer-fields">
+                <span>src = <strong id="pktSrc">10.0.0.99</strong></span>
+                <span>dst = <strong>10.0.0.8</strong></span>
+                <span>proto = TCP</span>
+              </div>
+            </div>
+            <div class="pkt-layer tcp-layer">
+              <span class="layer-name">TCP Layer</span>
+              <div class="layer-fields">
+                <span>flags = <strong class="flag-syn">S (SYN)</strong></span>
+                <span>sport = <strong id="pktSport">RandShort()</strong></span>
+                <span>dport = <strong id="pktDport">8080</strong></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PACKET CAPTURE TAB ── -->
+  <div class="tab-content" id="tab-capture">
+    <div class="panel full-panel">
+      <h3 class="panel-title">📡 TCPDump Packet Capture Viewer</h3>
+      <div class="capture-controls">
+        <div class="form-group inline">
+          <label>Interface</label>
+          <select id="captureIface" class="inp sel">
+            <option value="eth0">eth0</option>
+            <option value="any">any</option>
+          </select>
+        </div>
+        <div class="form-group inline">
+          <label>Filter Host</label>
+          <input type="text" id="captureHost" value="10.0.0.8" class="inp short"/>
+        </div>
+        <div class="form-group inline">
+          <label>Count</label>
+          <input type="number" id="captureCount" value="20" class="inp short"/>
+        </div>
+        <button class="action-btn scan-btn" onclick="startCapture()">▶ Capture</button>
+        <button class="action-btn reset-btn" onclick="resetCapture()">↺ Clear</button>
+      </div>
+      <div class="tcpdump-cmd" id="tcpdumpCmd">
+        <span>$</span> <code>tcpdump -vvv -nn -i eth0 host 10.0.0.8 -s 1514 -S -X -c 20</code>
+      </div>
+      <div class="capture-table-wrapper">
+        <table class="capture-table" id="captureTable">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Timestamp</th>
+              <th>Src IP:Port</th>
+              <th>→</th>
+              <th>Dst IP:Port</th>
+              <th>Protocol</th>
+              <th>Flags</th>
+              <th>Seq</th>
+              <th>Len</th>
+              <th>Info</th>
+            </tr>
+          </thead>
+          <tbody id="captureTableBody">
+            <tr class="empty-row"><td colspan="10">No packets captured yet. Click ▶ Capture.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── REPORT TAB ── -->
+  <div class="tab-content" id="tab-report">
+    <div class="report-panel">
+      <h3 class="panel-title">📋 Lab Report – Experiment 16</h3>
+      <div class="report-grid">
+        <div class="report-card">
+          <div class="report-icon">🎯</div>
+          <h4>Objective</h4>
+          <p>Create a safe, isolated Docker-based network lab with an attacker node and a victim node to study port scanning and DoS attack fundamentals.</p>
+        </div>
+        <div class="report-card">
+          <div class="report-icon">🏗️</div>
+          <h4>Architecture</h4>
+          <p>Two Ubuntu containers communicate over a private Docker bridge network (<code>10.0.0.0/24</code>). No external internet access.</p>
+        </div>
+        <div class="report-card">
+          <div class="report-icon">🔍</div>
+          <h4>Port Scanner</h4>
+          <p>TCP connect scan using Python sockets. Scanned ports 8000–8100 and detected port <strong>8080</strong> as open (nc listener).</p>
+        </div>
+        <div class="report-card">
+          <div class="report-icon">💥</div>
+          <h4>DoS Attack</h4>
+          <p>SYN Flood using Scapy. Sent <strong>50 SYN packets</strong> with spoofed source IP <code>10.0.0.99</code> to victim port 8080.</p>
+        </div>
+      </div>
+
+      <div class="report-section">
+        <h4>📊 Observation Table</h4>
+        <table class="obs-table">
+          <thead><tr><th>Step</th><th>Action</th><th>Tool</th><th>Result</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Create Docker Network</td><td>docker network create</td><td class="res-ok">lab_net (10.0.0.0/24) created</td></tr>
+            <tr><td>2</td><td>Launch Victim</td><td>docker run</td><td class="res-ok">victim_node @ 10.0.0.8</td></tr>
+            <tr><td>3</td><td>Launch Attacker</td><td>docker run</td><td class="res-ok">attacker_node @ 10.0.0.3</td></tr>
+            <tr><td>4</td><td>Start TCP Listener</td><td>nc -lvkp 8080</td><td class="res-ok">Listening on 0.0.0.0:8080</td></tr>
+            <tr><td>5</td><td>Verify Connectivity</td><td>ping / nc -vz</td><td class="res-ok">Connection succeeded</td></tr>
+            <tr><td>6</td><td>Port Scan</td><td>port_scan.py</td><td class="res-warn">Open: 8080 (http-alt)</td></tr>
+            <tr><td>7</td><td>SYN Flood Attack</td><td>DoS5.py + Scapy</td><td class="res-err">50 SYN packets sent to 10.0.0.8:8080</td></tr>
+            <tr><td>8</td><td>Packet Capture</td><td>tcpdump</td><td class="res-ok">SYN packets visible, no ACK response</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="report-section">
+        <h4>📝 Conclusion</h4>
+        <p class="conclusion-text">
+          A secure Docker-based network security laboratory was successfully created. Network connectivity between containers was verified using <code>ping</code>, <code>netcat</code>, and a Python port scanner. The <code>port_scan.py</code> program detected open TCP port <strong>8080</strong> and saved results in <code>openports.txt</code>. The <code>DoS5.py</code> script demonstrated a SYN Flood attack by crafting and sending 50 half-open TCP connection packets using Scapy. TCPDump captures confirmed that SYN packets arrived at the victim with no valid source IP for reply, illustrating how a SYN Flood can exhaust a server's connection table. The Docker environment provided complete isolation, ensuring no impact on external networks.
+        </p>
+      </div>
+
+      <div class="report-section">
+        <h4>🎓 Learning Outcomes</h4>
+        <div class="outcome-list">
+          <div class="outcome-item">✅ Docker bridge networking and static IP assignment</div>
+          <div class="outcome-item">✅ Container-to-container communication</div>
+          <div class="outcome-item">✅ TCP connectivity testing with netcat</div>
+          <div class="outcome-item">✅ Socket-based port scanning</div>
+          <div class="outcome-item">✅ TCP listening services</div>
+          <div class="outcome-item">✅ Scapy for raw packet crafting</div>
+          <div class="outcome-item">✅ SYN Flood DoS attack mechanism</div>
+          <div class="outcome-item">✅ Packet inspection with tcpdump</div>
+          <div class="outcome-item">✅ Reading service info from /etc/services</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <p>Experiment 16 · Docker-Based Network Security Lab · Educational Simulation Only · <span id="footerTime"></span></p>
+  <p style="margin-top:0.35rem;font-size:0.75rem;opacity:0.6;">Simulation created by <strong>Himanshu Chaudhary</strong> · Avinash Kak Course</p>
+</footer>
+
+<script src="simulation.js"></script>
+</body>
+</html>

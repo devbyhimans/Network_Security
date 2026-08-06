@@ -1,0 +1,6 @@
+Scanning 10.0.0.8 from port 8000 to 8100
+................................................................................8080 ....................
+
+Open ports:
+8080 : http-alt 8080/tcp webcache # WWW caching service
+Results saved to openports.txt

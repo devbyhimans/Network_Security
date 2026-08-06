@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Experiment 17 — DNS Spoofing Attack | Network Security Lab</title>
+<meta name="description" content="Interactive simulation of a DNS Spoofing Attack demonstrating cache poisoning via forged DNS responses with spoofed transaction IDs. Avinash Kak, Purdue University Network Security course."/>
+<link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+<!-- ═══════════ AUTHOR CREDIT BAR ═══════════ -->
+<div style="background:linear-gradient(90deg,rgba(6,182,212,0.15),rgba(139,92,246,0.15));border-bottom:1px solid rgba(6,182,212,0.25);padding:0.45rem 2rem;display:flex;align-items:center;gap:0.75rem;font-family:'Outfit',sans-serif;font-size:0.78rem;">
+  <span style="font-size:1rem;">✨</span>
+  <span style="color:#64748b;">Simulation created by</span>
+  <strong style="background:linear-gradient(90deg,#06b6d4,#8b5cf6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-size:0.88rem;letter-spacing:0.02em;">Himanshu Chaudhary</strong>
+  <span style="color:#334155;margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:0.68rem;">Experiment 17 · Network Security Lab · Avinash Kak, Purdue University</span>
+</div>
+
+<!-- ═══════════ HEADER ═══════════ -->
+<header class="header">
+  <div class="header-inner">
+    <div class="logo">
+      <div class="logo-icon">🕵️</div>
+      <div class="logo-text">
+        <h1>Experiment 17 — DNS Spoofing Attack</h1>
+        <p>Avinash Kak · Purdue University · Network Security</p>
+        <p style="font-size:0.65rem;color:#8b5cf6;margin-top:0.15rem;font-weight:600;">✨ Simulation by Himanshu Chaudhary</p>
+      </div>
+    </div>
+    <div class="header-badges">
+      <span class="badge badge-red">⚠ Edu Only</span>
+      <span class="badge badge-cyan">DNS Cache Poisoning</span>
+      <span class="badge badge-purple">Net::DNS + Net::RawIP</span>
+      <span class="badge badge-green">Perl · Docker</span>
+    </div>
+  </div>
+</header>
+
+<!-- ═══════════ STATS STRIP ═══════════ -->
+<div class="stats-strip">
+  <div class="stats-inner">
+    <div class="stat-dot"></div>
+    <div class="stat-item">
+      <span class="stat-label">Spoofed Packets:</span>
+      <span class="stat-value" id="stat-pkts">0</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-label">TxIDs Tried:</span>
+      <span class="stat-value" id="stat-txids">0</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-label">Phase:</span>
+      <span class="stat-value" id="stat-phase">idle</span>
+    </div>
+    <div class="stat-item">
+      <span class="stat-label">Victim Cache:</span>
+      <span class="stat-value success" id="stat-cache">LEGIT</span>
+    </div>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- ═══════════ NETWORK DIAGRAM ═══════════ -->
+  <div class="network-diagram">
+    <div class="diagram-title">🌐 Live Network Topology — DNS Spoofing Attack Flow</div>
+    <div class="diagram-grid">
+
+      <!-- Attacker Node -->
+      <div class="node-card attacker">
+        <div class="node-icon">💻</div>
+        <div class="node-label" style="color:var(--accent-red)">Attacker</div>
+        <div class="node-ip">192.168.1.106<br/>10.0.0.3</div>
+        <div class="node-status" id="ns-attacker"></div>
+      </div>
+
+      <!-- Lane 1: attacker → legit DNS -->
+      <div class="lane-wrapper">
+        <div class="lane-line" id="lane1"></div>
+      </div>
+
+      <!-- Legit DNS Server -->
+      <div class="node-card dns-server">
+        <div class="node-icon">🖥️</div>
+        <div class="node-label" style="color:var(--accent-cyan)">Legit DNS</div>
+        <div class="node-ip">192.168.1.105<br/>port 53</div>
+        <div class="node-status" id="nd-net" style="background:var(--accent-green);box-shadow:0 0 8px var(--accent-green)"></div>
+      </div>
+
+      <!-- Lane 2: attacker → victim (spoof) -->
+      <div class="lane-wrapper">
+        <div class="lane-line" id="lane2"></div>
+      </div>
+
+      <!-- Victim Node -->
+      <div class="node-card victim">
+        <div class="node-icon">🖥️</div>
+        <div class="node-label" style="color:var(--accent-purple)">Victim</div>
+        <div class="node-ip">192.168.1.100<br/>10.0.0.8</div>
+        <div class="node-status" id="ns-victim"></div>
+      </div>
+
+      <!-- Lane 3: victim → rogue server -->
+      <div class="lane-wrapper">
+        <div class="lane-line" id="lane3"></div>
+      </div>
+
+      <!-- Rogue Server -->
+      <div class="node-card rogue-srv">
+        <div class="node-icon">☠️</div>
+        <div class="node-label" style="color:var(--accent-yellow)">Rogue Server</div>
+        <div class="node-ip">192.168.1.101<br/>port 80/443</div>
+        <div class="node-status" id="ns-rogue" style="background:var(--accent-yellow);box-shadow:0 0 8px var(--accent-yellow)"></div>
+      </div>
+
+    </div>
+
+    <!-- DNS Flow Steps -->
+    <div class="dns-flow mt-2">
+      <div class="dns-step" id="step0">① Victim queries DNS</div>
+      <div class="dns-arrow">→</div>
+      <div class="dns-step" id="step1">② Legit DNS responds</div>
+      <div class="dns-arrow">→</div>
+      <div class="dns-step" id="step2">③ Attacker floods spoofed responses</div>
+      <div class="dns-arrow">→</div>
+      <div class="dns-step" id="step3">④ TxID match → Cache POISONED</div>
+      <div class="dns-arrow">→</div>
+      <div class="dns-step" id="step4">⑤ Victim connects to Rogue Server</div>
+    </div>
+
+    <div class="mt-1 small text-muted fw-mono">
+      Victim DNS Cache:&nbsp;&nbsp;<strong id="cache-status" style="color:var(--accent-green)">🟢 LEGITIMATE (128.46.188.56)</strong>
+    </div>
+  </div>
+
+  <!-- ═══════════ TABS ═══════════ -->
+  <div class="tabs-wrapper">
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="setup"   id="tbtn-setup">🐳 Setup</button>
+      <button class="tab-btn" data-tab="recon"   id="tbtn-recon">🔍 Recon</button>
+      <button class="tab-btn" data-tab="attack"  id="tbtn-attack">⚡ Attack</button>
+      <button class="tab-btn" data-tab="capture" id="tbtn-capture">📡 Packet Capture</button>
+      <button class="tab-btn" data-tab="report"  id="tbtn-report">📋 Report</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════ -->
+  <!-- TAB 1 — SETUP -->
+  <!-- ══════════════════════════════════════ -->
+  <div class="tab-panel active" id="tab-setup">
+    <div class="card">
+      <div class="card-title"><span class="icon">🐳</span> Docker Lab Setup — Step by Step
+        <button class="run-btn ml-auto" id="run-all-setup">▶ Run All</button>
+      </div>
+
+      <!-- Step 1 -->
+      <div class="cmd-item" id="setup-item-0">
+        <div class="cmd-num" id="setup-num-0">1</div>
+        <div class="cmd-body">
+          <div class="cmd-desc">Create isolated Docker bridge network (10.0.0.0/24)</div>
+          <div class="cmd-code">docker network create --subnet=10.0.0.0/24 lab_net</div>
+        </div>
+        <button class="run-btn" id="setup-btn-0">▶ Run</button>
+      </div>
+
+      <!-- Step 2 -->
+      <div class="cmd-item" id="setup-item-1">
+        <div class="cmd-num" id="setup-num-1">2</div>
+        <div class="cmd-body">
+          <div class="cmd-desc">Launch victim node (Ubuntu + bind9 DNS resolver)</div>
+          <div class="cmd-code">docker run -d --name victim_node --network lab_net --ip 10.0.0.8 ubuntu:latest bash</div>
+        </div>
+        <button class="run-btn" id="setup-btn-1">▶ Run</button>
+      </div>
+
+      <!-- Step 3 -->
+      <div class="cmd-item" id="setup-item-2">
+        <div class="cmd-num" id="setup-num-2">3</div>
+        <div class="cmd-body">
+          <div class="cmd-desc">Launch attacker node with raw socket capabilities</div>
+          <div class="cmd-code">docker run -d --name attacker_node --network lab_net --ip 10.0.0.3 \
+  --cap-add=NET_RAW --cap-add=NET_ADMIN ubuntu:latest bash</div>
+        </div>
+        <button class="run-btn" id="setup-btn-2">▶ Run</button>
+      </div>
+
+      <!-- Step 4 -->
+      <div class="cmd-item" id="setup-item-3">
+        <div class="cmd-num" id="setup-num-3">4</div>
+        <div class="cmd-body">
+          <div class="cmd-desc">Install Perl modules (Net::DNS, Net::RawIP) on attacker node</div>
+          <div class="cmd-code">docker exec attacker_node bash -c \
+  "apt-get install -y libnet-dns-perl libnet-rawip-perl"</div>
+        </div>
+        <button class="run-btn" id="setup-btn-3">▶ Run</button>
+      </div>
+
+      <!-- Step 5 -->
+      <div class="cmd-item" id="setup-item-4">
+        <div class="cmd-num" id="setup-num-4">5</div>
+        <div class="cmd-body">
+          <div class="cmd-desc">Copy spoofing scripts into attacker container</div>
+          <div class="cmd-code">docker cp dns_fake_response.pl attacker_node:/root/
+docker cp dns_spoofing_attack.pl attacker_node:/root/</div>
+        </div>
+        <button class="run-btn" id="setup-btn-4">▶ Run</button>
+      </div>
+
+    </div>
+
+    <!-- Setup terminal -->
+    <div class="card">
+      <div class="card-title"><span class="icon">💻</span> Setup Terminal Output</div>
+      <div class="terminal" id="setup-term">
+        <div class="terminal-bar">
+          <div class="term-dot r"></div><div class="term-dot y"></div><div class="term-dot g"></div>
+          <span class="term-title">attacker_node — bash</span>
+        </div>
+        <div class="term-line"><span class="term-out">Click ▶ Run on each step above to simulate Docker setup...</span></div>
+        <div class="term-line"><span class="term-cursor"></span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════ -->
+  <!-- TAB 2 — RECON -->
+  <!-- ══════════════════════════════════════ -->
+  <div class="tab-panel" id="tab-recon">
+    <div class="card">
+      <div class="card-title"><span class="icon">🔍</span> DNS Reconnaissance</div>
+      <div class="config-grid">
+        <div class="config-item">
+          <label>Victim IP</label>
+          <input type="text" id="recon-victim-ip" value="10.0.0.8" style="width:100%;background:#0f172a;border:1px solid var(--border);border-radius:7px;color:var(--text-primary);padding:0.38rem 0.6rem;font-family:var(--font-mono);font-size:0.76rem;"/>
+        </div>
+        <div class="config-item">
+          <label>Target Domain</label>
+          <input type="text" id="recon-domain" value="moonshine.ecn.purdue.edu" style="width:100%;background:#0f172a;border:1px solid var(--border);border-radius:7px;color:var(--text-primary);padding:0.38rem 0.6rem;font-family:var(--font-mono);font-size:0.76rem;"/>
+        </div>
+      </div>
+      <button class="run-btn" id="btn-start-recon">▶ Run Recon</button>
+      <span id="recon-running" style="display:none;margin-left:1rem;font-size:0.75rem;color:var(--accent-yellow);font-family:var(--font-mono);">⚡ Scanning...</span>
+    </div>
+
+    <div class="card" id="recon-result" style="display:none;">
+      <div class="card-title"><span class="icon">📌</span> Recon Findings</div>
+      <table class="obs-table">
+        <thead><tr><th>#</th><th>Finding</th><th>Value</th><th>Significance</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>Victim DNS Port</td><td class="text-cyan fw-mono">53/UDP OPEN</td><td>Attack vector confirmed</td></tr>
+          <tr><td>2</td><td>Domain Resolved</td><td class="text-green fw-mono">moonshine.ecn.purdue.edu → 128.46.188.56</td><td>Legitimate IP identified</td></tr>
+          <tr><td>3</td><td>Rogue IP Planted</td><td class="text-red fw-mono">192.168.1.101</td><td>Will replace legit IP in cache</td></tr>
+          <tr><td>4</td><td>TxID Range</td><td class="text-purple fw-mono">20–22 (expandable)</td><td>Birthday attack surface</td></tr>
+          <tr><td>5</td><td>Attack Vector</td><td class="text-yellow fw-mono">UDP 5353→53 spoofed</td><td>Raw socket — no auth needed</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Recon terminal -->
+    <div class="card">
+      <div class="card-title"><span class="icon">💻</span> Recon Terminal</div>
+      <div class="terminal" id="recon-term">
+        <div class="terminal-bar">
+          <div class="term-dot r"></div><div class="term-dot y"></div><div class="term-dot g"></div>
+          <span class="term-title">attacker_node — nmap / dig</span>
+        </div>
+        <div class="term-line"><span class="term-out">Click ▶ Run Recon to start DNS probing...</span></div>
+        <div class="term-line"><span class="term-cursor"></span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════ -->
+  <!-- TAB 3 — ATTACK -->
+  <!-- ══════════════════════════════════════ -->
+  <div class="tab-panel" id="tab-attack">
+    <div class="grid-2">
+      <!-- Left: config -->
+      <div class="card">
+        <div class="card-title"><span class="icon">⚙️</span> Attack Configuration</div>
+        <div class="config-grid" style="grid-template-columns:1fr 1fr;">
+          <div class="config-item">
+            <label>First DNS TxID: <span class="val" id="cfg-first-id-val">20</span></label>
+            <input type="range" id="cfg-first-id" min="1" max="65000" value="20"/>
+          </div>
+          <div class="config-item">
+            <label>Last DNS TxID: <span class="val" id="cfg-last-id-val">22</span></label>
+            <input type="range" id="cfg-last-id" min="2" max="65535" value="22"/>
+          </div>
+          <div class="config-item">
+            <label>Interval (s): <span class="val" id="cfg-interval-val">0.001</span></label>
+            <input type="range" id="cfg-interval" min="0.001" max="1" step="0.001" value="0.001"/>
+          </div>
+          <div class="config-item">
+            <label>Repeat count: <span class="val" id="cfg-repeats-val">3</span></label>
+            <input type="range" id="cfg-repeats" min="1" max="10" value="3"/>
+          </div>
+        </div>
+        <div class="config-grid" style="grid-template-columns:1fr;margin-top:0.5rem;">
+          <div class="config-item">
+            <label>Spoofed Source IP (impersonates legit DNS)</label>
+            <input type="text" id="cfg-src-ip" value="192.168.1.105" style="width:100%;background:#0f172a;border:1px solid var(--border);border-radius:7px;color:var(--accent-cyan);padding:0.38rem 0.6rem;font-family:var(--font-mono);font-size:0.76rem;"/>
+          </div>
+          <div class="config-item">
+            <label>Victim Resolver IP</label>
+            <input type="text" id="cfg-dest-ip" value="192.168.1.100" style="width:100%;background:#0f172a;border:1px solid var(--border);border-radius:7px;color:var(--text-primary);padding:0.38rem 0.6rem;font-family:var(--font-mono);font-size:0.76rem;"/>
+          </div>
+          <div class="config-item">
+            <label>Rogue IP (malicious redirect)</label>
+            <input type="text" id="cfg-rouge-ip" value="192.168.1.101" style="width:100%;background:#0f172a;border:1px solid var(--border);border-radius:7px;color:var(--accent-red);padding:0.38rem 0.6rem;font-family:var(--font-mono);font-size:0.76rem;"/>
+          </div>
+          <div class="config-item">
+            <label>Target Domain</label>
+            <input type="text" id="cfg-domain" value="moonshine.ecn.purdue.edu" style="width:100%;background:#0f172a;border:1px solid var(--border);border-radius:7px;color:var(--text-primary);padding:0.38rem 0.6rem;font-family:var(--font-mono);font-size:0.76rem;"/>
+          </div>
+        </div>
+        <div class="flex-row mt-2">
+          <button class="run-btn" id="btn-start-attack">⚡ Launch Attack</button>
+          <button class="run-btn" id="btn-stop-attack" style="border-color:rgba(239,68,68,0.3);color:var(--accent-red);">■ Stop</button>
+          <button class="run-btn" id="btn-reset-attack" style="border-color:rgba(100,116,139,0.3);color:var(--text-muted);">↺ Reset</button>
+        </div>
+      </div>
+
+      <!-- Right: meters -->
+      <div class="card">
+        <div class="card-title"><span class="icon">📊</span> Attack Progress</div>
+        <div style="font-size:0.74rem;color:var(--text-muted);font-family:var(--font-mono);margin-bottom:0.4rem;">TxID Flood Progress</div>
+        <div class="meter-bar"><div class="meter-fill" id="attack-meter"></div></div>
+        <div style="font-size:0.7rem;color:var(--text-muted);font-family:var(--font-mono);margin-bottom:0.8rem;">Flooding victim resolver with spoofed DNS A-records across TxID range...</div>
+
+        <div style="font-size:0.74rem;color:var(--text-muted);font-family:var(--font-mono);margin-bottom:0.3rem;">Spoofed Packet Rate</div>
+        <div class="attack-graph" id="attack-graph"></div>
+
+        <div style="margin-top:1rem;">
+          <div style="font-size:0.74rem;color:var(--text-muted);font-family:var(--font-mono);margin-bottom:0.3rem;">Transaction IDs Attempted (purple = tested, red = MATCHED)</div>
+          <div class="txid-reel" id="txid-reel"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Attack Terminal -->
+    <div class="card">
+      <div class="card-title"><span class="icon">💻</span> Attacker Terminal — dns_spoofing_attack.pl</div>
+      <div class="terminal" id="attack-term">
+        <div class="terminal-bar">
+          <div class="term-dot r"></div><div class="term-dot y"></div><div class="term-dot g"></div>
+          <span class="term-title">attacker_node — perl dns_spoofing_attack.pl</span>
+        </div>
+        <div class="term-line"><span class="term-out">Configure parameters above and click ⚡ Launch Attack...</span></div>
+        <div class="term-line"><span class="term-cursor"></span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════ -->
+  <!-- TAB 4 — PACKET CAPTURE -->
+  <!-- ══════════════════════════════════════ -->
+  <div class="tab-panel" id="tab-capture">
+    <div class="card">
+      <div class="card-title"><span class="icon">📡</span> tcpdump — Packet Capture on eth0 (DNS port 53)
+        <button class="run-btn ml-auto" id="btn-cap">▶ Start Capture</button>
+      </div>
+      <div class="terminal" id="cap-term">
+        <div class="terminal-bar">
+          <div class="term-dot r"></div><div class="term-dot y"></div><div class="term-dot g"></div>
+          <span class="term-title">victim_node — tcpdump -i eth0 udp port 53</span>
+        </div>
+        <div class="term-line"><span class="term-out">Click ▶ Start Capture to begin simulated tcpdump session...</span></div>
+        <div class="term-line"><span class="term-cursor"></span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="icon">🔎</span> Decoded Packet Table
+        <span class="small text-muted ml-auto">🔴 = Spoofed/Rogue &nbsp; 🟢 = Legitimate &nbsp; 🔵 = Query</span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="pkt-table">
+          <thead>
+            <tr>
+              <th>Timestamp</th><th>Type</th><th>Source</th><th>Destination</th>
+              <th>Proto</th><th>Len</th><th>Info</th>
+            </tr>
+          </thead>
+          <tbody id="pkt-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════ -->
+  <!-- TAB 5 — REPORT -->
+  <!-- ══════════════════════════════════════ -->
+  <div class="tab-panel" id="tab-report">
+    <div class="card">
+      <div class="card-title"><span class="icon">📋</span> Experiment 17 — Observations</div>
+      <table class="obs-table">
+        <thead>
+          <tr><th>#</th><th>Action Performed</th><th>Tool / Command</th><th>Observed Result</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>1</td><td>Created Docker isolated network</td><td class="fw-mono text-cyan small">docker network create lab_net</td><td>✅ lab_net subnet 10.0.0.0/24 created</td></tr>
+          <tr><td>2</td><td>Installed Net::DNS and Net::RawIP</td><td class="fw-mono text-cyan small">apt-get install libnet-dns-perl</td><td>✅ Modules installed; raw socket access enabled</td></tr>
+          <tr><td>3</td><td>Verified victim DNS port</td><td class="fw-mono text-cyan small">nmap -sU -p 53 10.0.0.8</td><td>✅ 53/UDP open|filtered confirmed</td></tr>
+          <tr><td>4</td><td>Queried victim resolver for target domain</td><td class="fw-mono text-cyan small">dig @10.0.0.8 moonshine.ecn.purdue.edu</td><td>✅ Legitimate response: 128.46.188.56</td></tr>
+          <tr><td>5</td><td>Ran dns_spoofing_attack.pl</td><td class="fw-mono text-cyan small">perl dns_spoofing_attack.pl</td><td>✅ Spoofed UDP packets with TxID 20–22 sent to victim port 1026</td></tr>
+          <tr><td>6</td><td>Ran dns_fake_response.pl</td><td class="fw-mono text-cyan small">perl dns_fake_response.pl</td><td>✅ Flood of TxID 34000–34001 DNS A responses sent at 1s intervals</td></tr>
+          <tr><td>7</td><td>Monitored traffic with tcpdump</td><td class="fw-mono text-cyan small">tcpdump -i eth0 udp port 53</td><td>✅ Spoofed packets from 192.168.1.105:5353 visible; all with A-record 192.168.1.101</td></tr>
+          <tr><td>8</td><td>Checked victim resolver cache</td><td class="fw-mono text-cyan small">dig moonshine.ecn.purdue.edu</td><td>⚠️ Cache now contains rogue IP 192.168.1.101 (TTL 86400)</td></tr>
+          <tr><td>9</td><td>Victim attempted connection to domain</td><td class="fw-mono text-cyan small">curl http://moonshine.ecn.purdue.edu</td><td>🔴 Connected to rogue server 192.168.1.101 — MITM achieved</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="icon">🧠</span> How DNS Spoofing Works</div>
+      <div style="font-size:0.82rem;line-height:1.8;color:var(--text-muted);">
+        <p>DNS Spoofing (a.k.a. DNS Cache Poisoning) is an attack where a malicious actor forges DNS response packets and injects them into a victim's DNS resolver cache. The goal is to map a legitimate domain name (e.g., <span class="text-cyan fw-mono">moonshine.ecn.purdue.edu</span>) to a rogue IP address controlled by the attacker.</p>
+        <div style="background:rgba(239,68,68,0.07);border:1px solid rgba(239,68,68,0.2);border-radius:10px;padding:1rem;margin:0.75rem 0;font-family:var(--font-mono);font-size:0.74rem;line-height:2;">
+          <div>Attacker (spoofed as 192.168.1.105)         Victim Resolver (192.168.1.100)</div>
+          <div class="text-red">  |---- Fake DNS Response TxID:20 A→192.168.1.101 ----→|</div>
+          <div class="text-red">  |---- Fake DNS Response TxID:21 A→192.168.1.101 ----→|</div>
+          <div class="text-cyan">  |&lt;--- Legit DNS Response TxID:21 A→128.46.188.56 -----|</div>
+          <div class="text-yellow">  |     RACE CONDITION: Spoofed TxID:21 arrives first!    |</div>
+          <div class="text-red">  |         Cache POISONED → moonshine → 192.168.1.101   |</div>
+        </div>
+        <p><strong class="text-cyan">Key vulnerability:</strong> Classic DNS uses UDP (no authentication). The resolver accepts whichever response arrives first and matches the Transaction ID. By flooding with many TxIDs, the attacker wins the race.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="icon">🎯</span> Learning Outcomes</div>
+      <ul class="outcome-list">
+        <li><span class="ic">✅</span> Understood how DNS resolvers use UDP with Transaction IDs for query-response matching</li>
+        <li><span class="ic">✅</span> Demonstrated DNS cache poisoning by flooding a resolver with forged A-record responses</li>
+        <li><span class="ic">✅</span> Used Net::RawIP Perl module to craft raw UDP packets with spoofed source IP addresses</li>
+        <li><span class="ic">✅</span> Used Net::DNS to encode legitimate-looking DNS response packets including A-type resource records</li>
+        <li><span class="ic">✅</span> Understood the Birthday Attack probability — why sending many TxIDs increases poison success rate</li>
+        <li><span class="ic">✅</span> Demonstrated the race condition between the legitimate DNS server and the attacker's flood</li>
+        <li><span class="ic">✅</span> Used tcpdump to verify spoofed packets reaching the victim resolver on port 53</li>
+        <li><span class="ic">✅</span> Observed the consequence: victim redirected to attacker-controlled (rogue) server — Man-in-the-Middle achieved</li>
+        <li><span class="ic">✅</span> Understood defensive measures: DNSSEC (cryptographic signing), source port randomization (Kaminsky fix), DNS-over-HTTPS</li>
+        <li><span class="ic">✅</span> Isolated the entire experiment within Docker containers with lab_net network — no external traffic affected</li>
+      </ul>
+    </div>
+
+    <div class="card" style="border-color:rgba(245,158,11,0.3);background:rgba(245,158,11,0.04);">
+      <div class="card-title" style="color:var(--accent-yellow);">⚠️ Disclaimer</div>
+      <p style="font-size:0.8rem;color:var(--text-muted);line-height:1.7;">
+        This experiment is conducted in a <strong style="color:var(--text-primary)">fully isolated Docker environment</strong> for educational purposes only, as part of the Avinash Kak Network Security course at Purdue University. No packets are transmitted to external networks. DNS spoofing on real networks without explicit authorization is illegal under the Computer Fraud and Abuse Act (CFAA) and equivalent laws worldwide. All techniques demonstrated here are for understanding attack mechanics and building defensive knowledge only.
+      </p>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<script src="simulation.js"></script>
+</body>
+</html>

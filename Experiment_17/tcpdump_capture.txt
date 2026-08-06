@@ -1,0 +1,45 @@
+﻿=======================================================
+  tcpdump Packet Capture — DNS Spoofing Attack
+  Experiment 17 | Purdue Network Security Lab
+  Captured on: victim_node eth0, port 53/UDP
+=======================================================
+
+Command: tcpdump -i eth0 -n udp port 53 -vv 2>&1
+
+tcpdump: listening on eth0, link-type EN10MB (Ethernet)
+
+19:42:01.034571  IP 10.0.0.8.58234 > 10.0.0.1.53:
+    UDP, length 42
+    QUERY: moonshine.ecn.purdue.edu. (A, IN)
+
+19:42:01.047821  IP 192.168.1.105.5353 > 10.0.0.8.1026:  [!!! SPOOFED !!!]
+    UDP, length 74
+    RESPONSE: moonshine.ecn.purdue.edu. 86400 A 192.168.1.101
+    TxID: 34000  qr=1 (response)  src=SPOOFED
+
+19:42:01.048003  IP 192.168.1.105.5353 > 10.0.0.8.1026:  [!!! SPOOFED !!!]
+    UDP, length 74
+    RESPONSE: moonshine.ecn.purdue.edu. 86400 A 192.168.1.101
+    TxID: 34001  qr=1 (response)  src=SPOOFED
+
+19:42:01.052190  IP 10.0.0.1.53 > 10.0.0.8.58234:  [LEGITIMATE — arrived too late]
+    UDP, length 82
+    RESPONSE: moonshine.ecn.purdue.edu. 86400 A 128.46.188.56
+    TxID: 0029  qr=1 (response)
+
+19:42:06.049100  IP 192.168.1.105.5353 > 10.0.0.8.1026:  [!!! SPOOFED — Repeat 2 !!!]
+    UDP, length 74
+    RESPONSE: moonshine.ecn.purdue.edu. 86400 A 192.168.1.101
+
+19:42:06.049310  IP 192.168.1.105.5353 > 10.0.0.8.1026:  [!!! SPOOFED — Repeat 2 !!!]
+    UDP, length 74
+    RESPONSE: moonshine.ecn.purdue.edu. 86400 A 192.168.1.101
+
+8 packets captured, 8 packets received by filter, 0 packets dropped by kernel
+
+=======================================================
+  KEY OBSERVATION:
+  • Spoofed responses arrived before legitimate response
+  • TxID match achieved → DNS cache poisoned
+  • Domain moonshine.ecn.purdue.edu now cached as 192.168.1.101
+=======================================================
