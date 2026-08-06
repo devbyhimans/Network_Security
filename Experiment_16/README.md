@@ -165,21 +165,21 @@ In a SYN Flood, the attacker sends **thousands of SYN packets with a fake (spoof
 ```
 Experiment_16/
 │
-├── 🌐  index.html             ← Interactive browser simulation (open this!)
-├── 🎨  style.css              ← Simulation UI styles (dark glassmorphism)
-├── ⚙️   simulation.js          ← Simulation engine (port scan + DoS logic)
+├── 📂  simulation/                 ← Interactive browser simulation folder
+│   ├── 🌐  index.html             ← Interactive browser simulation (open this!)
+│   ├── 🎨  style.css              ← Simulation UI styles (dark glassmorphism)
+│   └── ⚙️   simulation.js          ← Simulation engine (port scan + DoS logic)
 │
-├── 🐍  port_scan.py           ← Real Python port scanner script
-├── 🐍  DoS5.py                ← Real Python SYN Flood DoS script (uses Scapy)
+├── 🐍  port_scan.py               ← Real Python port scanner script
+├── 🐍  DoS5.py                    ← Real Python SYN Flood DoS script (uses Scapy)
 │
-├── 📄  scan_results.txt       ← Actual output from running port_scan.py
-├── 📄  attack_results.txt     ← Actual output from running DoS5.py
-├── 📄  openports.txt          ← Port scanner output file (auto-generated)
+├── 📄  scan_results.txt           ← Actual output from running port_scan.py
+├── 📄  attack_results.txt         ← Actual output from running DoS5.py
+├── 📄  openports.txt              ← Port scanner output file (auto-generated)
 │
-├── 🎥  Experment_16_recording.mp4  ← Video recording of the live lab
-├── 📚  Lecture16.pdf               ← Supporting lecture notes
+├── 📚  Lecture16.pdf                   ← Supporting lecture notes
 │
-└── 📖  README.md              ← This file
+└── 📖  README.md                  ← This file
 ```
 
 ---
