@@ -1,213 +1,394 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Experiment 18 - Firewall Lab Simulation</title>
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Experiment 18 – Firewall Rules Simulation</title>
+  <meta name="description" content="Interactive simulation of a Docker-based network security lab: stateful packet filtering using Linux iptables."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="style.css"/>
+  <style>
+    /* Specific styles for Exp 18 Firewall elements */
+    .firewall-wall {
+      position: absolute;
+      left: -10px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 6px;
+      height: 80%;
+      background: rgba(239, 68, 68, 0.2);
+      border-radius: 4px;
+      box-shadow: 0 0 5px rgba(239, 68, 68, 0.2);
+      transition: all 0.3s;
+      z-index: 10;
+    }
+    .firewall-wall.active {
+      background: #ef4444;
+      box-shadow: 0 0 15px #ef4444;
+    }
+    .firewall-wall.allow {
+      background: #22c55e;
+      box-shadow: 0 0 15px #22c55e;
+    }
+    .packet-dot.dropped {
+      background: #ef4444;
+      box-shadow: 0 0 15px #ef4444;
+    }
+    .packet-dot.allowed {
+      background: #22c55e;
+      box-shadow: 0 0 15px #22c55e;
+    }
+  </style>
 </head>
 <body>
 
-<header>
-    <h1>Experiment 18 — Firewall Rules</h1>
-    <div class="subtitle">Stateful iptables filtering in a Docker bridge network</div>
+<!-- ──────────────────────────── AUTHOR CREDIT BAR ──────────────────────────── -->
+<div style="background:linear-gradient(90deg,rgba(6,182,212,0.15),rgba(139,92,246,0.15));border-bottom:1px solid rgba(6,182,212,0.25);padding:0.45rem 2rem;display:flex;align-items:center;gap:0.75rem;font-family:'Outfit',sans-serif;font-size:0.78rem;">
+  <span style="font-size:1rem;">✨</span>
+  <span style="color:#64748b;">Simulation created by</span>
+  <strong style="background:linear-gradient(90deg,#06b6d4,#8b5cf6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-size:0.88rem;letter-spacing:0.02em;">Himanshu Chaudhary</strong>
+  <span style="color:#334155;margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:0.68rem;">Experiment 18 · Network Security Lab · Avinash Kak, Purdue University</span>
+</div>
+
+<!-- ──────────────────────────── HEADER ──────────────────────────── -->
+<header class="site-header">
+  <div class="header-glow"></div>
+  <div class="header-inner">
+    <div class="header-badge">EXP 18</div>
+    <div class="header-text">
+      <h1>Firewall Rules (iptables)</h1>
+      <p>Stateful Packet Filtering in a Docker Bridge Network</p>
+    </div>
+    <div class="header-status" id="globalStatus">
+      <span class="status-dot idle"></span>
+      <span id="statusText">Ready</span>
+    </div>
+  </div>
 </header>
 
-<main>
-    <!-- Stats Strip -->
-    <div class="stats-strip">
-        <div class="stat-box">
-            <div class="stat-label">Packets Sent</div>
-            <div class="stat-value" id="stat-sent">0</div>
-        </div>
-        <div class="stat-box">
-            <div class="stat-label">Allowed (ACCEPT)</div>
-            <div class="stat-value" id="stat-allowed" style="color: var(--accent-green)">0</div>
-        </div>
-        <div class="stat-box">
-            <div class="stat-label">Dropped (REJECT)</div>
-            <div class="stat-value" id="stat-blocked" style="color: var(--accent-red)">0</div>
-        </div>
-        <div class="stat-box">
-            <div class="stat-label">Current Phase</div>
-            <div class="stat-value" id="stat-phase" style="color: var(--accent-cyan)">Setup</div>
-        </div>
+<!-- ──────────────────────────── NETWORK DIAGRAM ──────────────────────────── -->
+<section class="network-diagram-section">
+  <h2 class="section-title">Lab Architecture – Docker Bridge Network</h2>
+  <div class="network-diagram" id="networkDiagram">
+
+    <!-- Host label -->
+    <div class="host-label">Host Machine (Windows)</div>
+
+    <!-- Bridge network band -->
+    <div class="bridge-band">
+      <span class="bridge-label">Docker Bridge Network &nbsp;|&nbsp; <code>lab_net</code> &nbsp;10.0.0.0/24</span>
     </div>
 
-    <!-- Network Diagram -->
-    <div class="network-diagram">
-        <div class="node" id="node-attacker">
-            <div class="node-status"></div>
-            <div class="node-icon">💻</div>
-            <div class="node-name">attacker_node</div>
-            <div class="node-ip">10.0.0.3</div>
-        </div>
-        
-        <div class="packet-lane"></div>
-        
-        <div class="node" id="node-victim">
-            <div class="firewall-wall" id="fw-wall" style="opacity: 0;"></div>
-            <div class="node-status"></div>
-            <div class="node-icon">🛡️</div>
-            <div class="node-name">victim_node (FW)</div>
-            <div class="node-ip">10.0.0.8</div>
-        </div>
+    <!-- Nodes -->
+    <div class="nodes-row">
+      <div class="node-card attacker-card" id="attackerCard">
+        <div class="node-icon">💻</div>
+        <div class="node-name">Attacker Node</div>
+        <div class="node-ip">10.0.0.3</div>
+        <div class="node-tag">attacker_node</div>
+        <div class="node-caps">Test Client</div>
+        <div class="node-indicator" id="attackerIndicator"></div>
+      </div>
+
+      <!-- Packet animation lane -->
+      <div class="packet-lane" id="packetLane">
+        <div class="lane-line"></div>
+        <div class="packets-container" id="packetsContainer"></div>
+        <div class="lane-label" id="laneLabel">Isolated Docker Bridge</div>
+      </div>
+
+      <div class="node-card victim-card" id="victimCard">
+        <div class="firewall-wall" id="fwWall"></div>
+        <div class="node-icon">🛡️</div>
+        <div class="node-name">Victim Node (FW)</div>
+        <div class="node-ip">10.0.0.8</div>
+        <div class="node-tag">victim_node</div>
+        <div class="node-caps">iptables rules</div>
+        <div class="node-indicator" id="victimIndicator"></div>
+      </div>
     </div>
 
-    <!-- Tabs Navigation -->
-    <div class="tabs">
-        <button class="tab-btn active" onclick="switchTab('setup')">⚙️ 1. Setup</button>
-        <button class="tab-btn" onclick="switchTab('config')">📜 2. Config Firewall</button>
-        <button class="tab-btn" onclick="switchTab('test')">🎯 3. Test Traffic</button>
-        <button class="tab-btn" onclick="switchTab('capture')">📡 4. Log Capture</button>
-        <button class="tab-btn" onclick="switchTab('report')">📋 5. Report</button>
+    <!-- Stats strip -->
+    <div class="stats-strip" id="statsStrip">
+      <div class="stat-box">
+        <span class="stat-label">Packets Sent</span>
+        <span class="stat-value" id="statPackets">0</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Allowed (ACCEPT)</span>
+        <span class="stat-value" id="statAllowed" style="color: #22c55e">0</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Dropped (REJECT)</span>
+        <span class="stat-value" id="statDropped" style="color: #ef4444">0</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Phase</span>
+        <span class="stat-value" id="statPhase">Setup</span>
+      </div>
     </div>
+  </div>
+</section>
 
-    <!-- Tab 1: Setup -->
-    <div id="setup" class="tab-content active">
-        <h2>Setup Docker Environment</h2>
-        <p>Initialize the virtual network and launch the containers.</p>
-        
-        <div style="display: flex; gap: 2rem; margin-top: 1rem;">
-            <div style="flex: 1;">
-                <div class="setup-step">
-                    <h3>1. Create Bridge Network</h3>
-                    <code>docker network create --subnet=10.0.0.0/24 lab_net</code><br>
-                    <button class="btn" onclick="runSetupCmd(this, 1)">▶ Run</button>
-                </div>
-                <div class="setup-step">
-                    <h3>2. Start Victim Node</h3>
-                    <code>docker run -it --ip 10.0.0.8 --cap-add=NET_ADMIN</code><br>
-                    <button class="btn" onclick="runSetupCmd(this, 2)">▶ Run</button>
-                </div>
-                <div class="setup-step">
-                    <h3>3. Start Attacker Node</h3>
-                    <code>docker run -it --ip 10.0.0.3 ubuntu bash</code><br>
-                    <button class="btn" onclick="runSetupCmd(this, 3)">▶ Run</button>
-                </div>
-                <div class="setup-step">
-                    <h3>4. Verify iptables Defaults</h3>
-                    <code>iptables -L</code><br>
-                    <button class="btn" onclick="runSetupCmd(this, 4)">▶ Run</button>
-                </div>
+<!-- ──────────────────────────── TABS ──────────────────────────── -->
+<section class="lab-section">
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="setup" id="tabSetup" onclick="switchTab('setup')">⚙️ Setup</button>
+    <button class="tab-btn" data-tab="config" id="tabConfig" onclick="switchTab('config')">📜 Config Firewall</button>
+    <button class="tab-btn" data-tab="test" id="tabTest" onclick="switchTab('test')">🎯 Test Traffic</button>
+    <button class="tab-btn" data-tab="capture" id="tabCapture" onclick="switchTab('capture')">📡 Log Capture</button>
+    <button class="tab-btn" data-tab="report" id="tabReport" onclick="switchTab('report')">📋 Report</button>
+  </div>
+
+  <!-- ── SETUP TAB ── -->
+  <div class="tab-content active" id="tab-setup">
+    <div class="two-col">
+      <div class="panel">
+        <h3 class="panel-title">🐳 Docker Environment Setup</h3>
+        <p class="panel-desc">Execute these commands step-by-step to build the isolated lab network.</p>
+        <div class="cmd-list" id="setupCmdList">
+          <div class="cmd-item" data-cmd="docker network create --subnet=10.0.0.0/24 lab_net">
+            <div class="cmd-num">01</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Create Bridge Network</div>
+              <code class="cmd-code">docker network create --subnet=10.0.0.0/24 lab_net</code>
             </div>
-            
-            <div style="flex: 1;">
-                <div class="terminal" id="term-setup" style="height: 100%; min-height: 350px;">
-                    <div class="terminal-header">
-                        <div class="term-dot r"></div><div class="term-dot y"></div><div class="term-dot g"></div>
-                    </div>
-                </div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this, 1)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="docker run victim_node">
+            <div class="cmd-num">02</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Create Victim Container (with NET_ADMIN)</div>
+              <code class="cmd-code">docker run --name victim_node --network lab_net --ip 10.0.0.8 --cap-add=NET_ADMIN ubuntu:latest bash</code>
             </div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this, 2)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="apt install victim">
+            <div class="cmd-num">03</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Install Packages on Victim</div>
+              <code class="cmd-code">apt install -y iptables iputils-ping netcat-openbsd</code>
+            </div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this, 3)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="docker run attacker_node">
+            <div class="cmd-num">04</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Create Attacker Container</div>
+              <code class="cmd-code">docker run --name attacker_node --network lab_net --ip 10.0.0.3 ubuntu:latest bash</code>
+            </div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this, 4)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="apt install attacker">
+            <div class="cmd-num">05</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Install Packages on Attacker</div>
+              <code class="cmd-code">apt install -y iputils-ping netcat-openbsd</code>
+            </div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this, 5)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="iptables -L">
+            <div class="cmd-num">06</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Verify Default iptables rules on Victim</div>
+              <code class="cmd-code">iptables -L</code>
+            </div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this, 6)">▶ Run</button>
+          </div>
         </div>
-    </div>
+      </div>
 
-    <!-- Tab 2: Config -->
-    <div id="config" class="tab-content">
-        <h2>Apply Firewall Rules</h2>
-        <p>Run the <code>myfirewall.sh</code> script to flush default rules and insert custom ACCEPT/REJECT chains.</p>
-        
-        <div class="control-panel">
-            <button class="btn" id="btn-fw-activate" onclick="activateFirewall()">Activate Firewall (Run Script)</button>
+      <div class="panel">
+        <h3 class="panel-title">🖥️ Terminal Output</h3>
+        <div class="terminal" id="setupTerminal">
+          <div class="term-header">
+            <span class="term-dot red"></span><span class="term-dot yellow"></span><span class="term-dot green"></span>
+            <span class="term-title">attacker_node:/root#</span>
+          </div>
+          <div class="term-body" id="setupTerminalBody">
+            <div class="term-line prompt">root@attacker_node:~# <span class="cursor">█</span></div>
+          </div>
         </div>
-        
-        <div class="terminal" id="term-fw">
-            <div class="terminal-header">
-                <div class="term-dot r"></div><div class="term-dot y"></div><div class="term-dot g"></div>
-            </div>
-            <div class="term-line term-prompt">root@victim_node:~# cat myfirewall.sh</div>
-            <div class="term-line term-out" style="color: #64748b;">
+        <div class="setup-progress">
+          <div class="progress-label">Setup Progress</div>
+          <div class="progress-bar-outer">
+            <div class="progress-bar-inner" id="setupProgress" style="width:0%"></div>
+          </div>
+          <div class="progress-pct" id="setupProgressPct">0 / 6 steps</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── CONFIG FIREWALL TAB ── -->
+  <div class="tab-content" id="tab-config" style="display:none">
+    <div class="two-col">
+      <div class="panel">
+        <h3 class="panel-title">📜 Firewall Configuration</h3>
+        <p class="panel-desc">Run the <code>myfirewall.sh</code> script on the victim node to flush default rules and insert custom ACCEPT/REJECT chains.</p>
+        <div style="margin-top:2rem">
+          <button class="action-btn scan-btn" id="btn-fw-activate" onclick="activateFirewall()">
+            <span>🛡️ Activate Firewall (Run Script)</span>
+          </button>
+        </div>
+
+        <div class="scan-info-box" style="margin-top:2rem;">
+          <div class="scan-info-item"><span>Script:</span><code>./myfirewall.sh</code></div>
+          <div class="scan-info-item"><span>Policy:</span> Default Deny (Implicit Deny)</div>
+          <div class="scan-info-item"><span>Rules:</span> Stateful inspection (ESTABLISHED, RELATED)</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3 class="panel-title">🖥️ Execution Terminal</h3>
+        <div class="terminal" id="fwTerminal">
+          <div class="term-header">
+            <span class="term-dot red"></span><span class="term-dot yellow"></span><span class="term-dot green"></span>
+            <span class="term-title">victim_node:/root# ./myfirewall.sh</span>
+          </div>
+          <div class="term-body" id="fwTerminalBody">
+            <div class="term-line prompt">root@victim_node:~# cat myfirewall.sh</div>
+            <div class="term-line" style="color: #64748b; font-style:italic;">
                 # Creates myfirewall.rules chain<br>
                 # Allows: lo, ICMP, VPN (ESP/AH), UDP 500/10000, TCP 443<br>
                 # Allows: UDP 5353 (mDNS), UDP 631 (IPP)<br>
                 # Allows: TCP 22 (SSH), TCP 80 (HTTP)<br>
                 # Rejects: All else with icmp-host-prohibited
             </div>
-            <div class="term-line term-prompt">root@victim_node:~#</div>
+            <div class="term-line prompt">root@victim_node:~# <span class="cursor">█</span></div>
+          </div>
         </div>
+      </div>
     </div>
+  </div>
 
-    <!-- Tab 3: Test Traffic -->
-    <div id="test" class="tab-content">
-        <h2>Test Firewall Rules</h2>
-        <p>Send various types of traffic from the attacker node to see if the victim firewall allows or drops it.</p>
+  <!-- ── TEST TRAFFIC TAB ── -->
+  <div class="tab-content" id="tab-test" style="display:none">
+    <div class="two-col">
+      <div class="panel">
+        <h3 class="panel-title">🎯 Test Traffic Rules</h3>
+        <p class="panel-desc">Send various types of traffic from the attacker node to see if the victim firewall allows or drops it.</p>
         
-        <div class="control-panel">
-            <label>Traffic Type: </label>
-            <select id="traffic-type">
-                <option value="icmp">Ping (ICMP) -> Expect ACCEPT</option>
-                <option value="ssh">SSH (TCP 22) -> Expect ACCEPT</option>
-                <option value="http">HTTP (TCP 80) -> Expect ACCEPT</option>
-                <option value="https">HTTPS (TCP 443) -> Expect ACCEPT</option>
-                <option value="telnet">Telnet (TCP 23) -> Expect REJECT</option>
-                <option value="dns">DNS (UDP 53) -> Expect REJECT</option>
-            </select>
-            <button class="btn" id="btn-send" onclick="sendTraffic()">Fire Traffic</button>
+        <div class="form-group" style="margin-top: 1.5rem">
+          <label for="trafficType">Traffic Type:</label>
+          <select id="trafficType" class="inp" style="background:#1e293b; color:#fff; border:1px solid #334155; padding:0.75rem; border-radius:6px; width:100%; font-family: 'JetBrains Mono', monospace;">
+            <option value="icmp">Ping (ICMP) -> Expect ACCEPT</option>
+            <option value="ssh">SSH (TCP 22) -> Expect ACCEPT</option>
+            <option value="http">HTTP (TCP 80) -> Expect ACCEPT</option>
+            <option value="https">HTTPS (TCP 443) -> Expect ACCEPT</option>
+            <option value="telnet">Telnet (TCP 23) -> Expect REJECT</option>
+            <option value="dns">DNS (UDP 53) -> Expect REJECT</option>
+          </select>
         </div>
         
-        <div class="terminal" id="term-test">
-            <div class="terminal-header">
-                <div class="term-dot r"></div><div class="term-dot y"></div><div class="term-dot g"></div>
-            </div>
-            <div class="term-line term-comment"># Ready to test traffic from attacker_node...</div>
+        <button class="action-btn dos-btn" id="btn-send" onclick="sendTraffic()" style="margin-top:1.5rem; background:#8b5cf6;">
+          <span>🎯 Fire Traffic</span>
+        </button>
+      </div>
+
+      <div class="panel">
+        <h3 class="panel-title">🖥️ Test Terminal</h3>
+        <div class="terminal" id="testTerminal">
+          <div class="term-header">
+            <span class="term-dot red"></span><span class="term-dot yellow"></span><span class="term-dot green"></span>
+            <span class="term-title">attacker_node:/root# test_traffic</span>
+          </div>
+          <div class="term-body" id="testTerminalBody">
+            <div class="term-line" style="color: #64748b; font-style:italic;"># Ready to test traffic from attacker_node...</div>
+            <div class="term-line prompt">root@attacker_node:~# <span class="cursor">█</span></div>
+          </div>
         </div>
+      </div>
     </div>
+  </div>
 
-    <!-- Tab 4: Capture -->
-    <div id="capture" class="tab-content">
-        <h2>Packet Log</h2>
-        <p>Simulated packet logger showing accepted and rejected connections.</p>
-        
-        <table class="report-table">
-            <thead>
-                <tr>
-                    <th>Time</th>
-                    <th>Source IP</th>
-                    <th>Dest IP</th>
-                    <th>Protocol</th>
-                    <th>Status / Info</th>
-                </tr>
-            </thead>
-            <tbody id="capture-body" style="font-family: 'JetBrains Mono', monospace; font-size: 0.85rem;">
-                <!-- Rows added dynamically -->
-            </tbody>
+  <!-- ── PACKET CAPTURE TAB ── -->
+  <div class="tab-content" id="tab-capture" style="display:none">
+    <div class="panel full-panel">
+      <h3 class="panel-title">📡 iptables Log / Capture Viewer</h3>
+      <div class="tcpdump-cmd">
+        <span>$</span> <code>Simulated firewall log / capture output</code>
+      </div>
+      <div class="capture-table-wrapper">
+        <table class="capture-table" id="captureTable">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Source IP</th>
+              <th>Dest IP</th>
+              <th>Protocol</th>
+              <th>Status / Info</th>
+            </tr>
+          </thead>
+          <tbody id="captureTableBody">
+            <tr class="empty-row"><td colspan="5">No traffic tested yet. Go to Test Traffic tab.</td></tr>
+          </tbody>
         </table>
+      </div>
     </div>
+  </div>
 
-    <!-- Tab 5: Report -->
-    <div id="report" class="tab-content">
-        <h2>Experiment Report</h2>
-        <p>Observations and conclusions from the firewall lab.</p>
-        
-        <table class="report-table">
-            <thead>
-                <tr>
-                    <th>Action</th>
-                    <th>Target Port/Proto</th>
-                    <th>Rule defined in myfirewall.sh</th>
-                    <th>Observed Result</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr><td>Ping</td><td>ICMP</td><td><code>-p icmp -j ACCEPT</code></td><td>✅ Allowed</td></tr>
-                <tr><td>SSH Client</td><td>TCP 22</td><td><code>-p tcp --dport 22 -j ACCEPT</code></td><td>✅ Allowed</td></tr>
-                <tr><td>Web Traffic</td><td>TCP 80, 443</td><td><code>-p tcp --dport 80 -j ACCEPT</code></td><td>✅ Allowed</td></tr>
-                <tr><td>Telnet Client</td><td>TCP 23</td><td>None (Implicit Deny)</td><td>❌ Rejected (icmp-host-prohibited)</td></tr>
-                <tr><td>DNS Query</td><td>UDP 53</td><td>None (Implicit Deny)</td><td>❌ Rejected</td></tr>
-            </tbody>
+  <!-- ── REPORT TAB ── -->
+  <div class="tab-content" id="tab-report" style="display:none">
+    <div class="report-panel">
+      <h3 class="panel-title">📋 Lab Report – Experiment 18</h3>
+      <div class="report-grid">
+        <div class="report-card">
+          <div class="report-icon">🎯</div>
+          <h4>Objective</h4>
+          <p>Create a safe, isolated Docker-based network lab to study stateful packet filtering using Linux iptables and bash scripting.</p>
+        </div>
+        <div class="report-card">
+          <div class="report-icon">🛡️</div>
+          <h4>Architecture</h4>
+          <p>Two Ubuntu containers communicate over a private bridge. The victim node acts as a firewall requiring NET_ADMIN capabilities.</p>
+        </div>
+        <div class="report-card">
+          <div class="report-icon">📜</div>
+          <h4>Firewall Script</h4>
+          <p>Built a script (myfirewall.sh) to append custom rules to INPUT and FORWARD chains applying the principle of Default Deny.</p>
+        </div>
+        <div class="report-card">
+          <div class="report-icon">🔍</div>
+          <h4>Stateful Filtering</h4>
+          <p>Utilized the iptables state module to seamlessly ACCEPT ESTABLISHED and RELATED traffic, greatly simplifying rulesets.</p>
+        </div>
+      </div>
+
+      <div class="report-section">
+        <h4>📊 Observation Table</h4>
+        <table class="obs-table">
+          <thead><tr><th>Action</th><th>Target Port/Proto</th><th>Rule defined in myfirewall.sh</th><th>Observed Result</th></tr></thead>
+          <tbody>
+            <tr><td>Ping</td><td>ICMP</td><td><code>-p icmp -j ACCEPT</code></td><td class="res-ok">Allowed</td></tr>
+            <tr><td>SSH Client</td><td>TCP 22</td><td><code>-p tcp --dport 22 -j ACCEPT</code></td><td class="res-ok">Allowed</td></tr>
+            <tr><td>Web Traffic</td><td>TCP 80, 443</td><td><code>-p tcp --dport 80 -j ACCEPT</code></td><td class="res-ok">Allowed</td></tr>
+            <tr><td>Telnet Client</td><td>TCP 23</td><td>None (Implicit Deny)</td><td class="res-err">Rejected (icmp-host-prohibited)</td></tr>
+            <tr><td>DNS Query</td><td>UDP 53</td><td>None (Implicit Deny)</td><td class="res-err">Rejected</td></tr>
+          </tbody>
         </table>
-        
-        <h3 style="margin-top: 1.5rem; color: var(--accent-purple)">Learning Outcomes</h3>
-        <ul style="margin-top: 0.5rem; padding-left: 1.5rem; color: var(--text-muted)">
-            <li>✅ Created isolated bridge networks for safe testing.</li>
-            <li>✅ Used <code>iptables</code> to build a custom filter chain (<code>myfirewall.rules</code>).</li>
-            <li>✅ Configured stateful inspection using <code>-m state --state ESTABLISHED,RELATED</code>.</li>
-            <li>✅ Allowed specific necessary traffic (ICMP, SSH, HTTP) while defaulting to a strict REJECT policy.</li>
-            <li>✅ Handled VPN/IPSec specific protocols (ESP/AH) and UDP encapsulated IKE traffic.</li>
-        </ul>
-    </div>
+      </div>
 
-</main>
+      <div class="report-section">
+        <h4>🎓 Learning Outcomes</h4>
+        <div class="outcome-list">
+            <div class="outcome-item">✅ Created isolated bridge networks for safe testing.</div>
+            <div class="outcome-item">✅ Used <code>iptables</code> to build a custom filter chain (<code>myfirewall.rules</code>).</div>
+            <div class="outcome-item">✅ Configured stateful inspection using <code>-m state --state ESTABLISHED,RELATED</code>.</div>
+            <div class="outcome-item">✅ Allowed specific necessary traffic (ICMP, SSH, HTTP) while defaulting to a strict REJECT policy.</div>
+            <div class="outcome-item">✅ Handled VPN/IPSec specific protocols (ESP/AH) and UDP encapsulated IKE traffic.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <p>Experiment 18 · Docker-Based Network Security Lab · Educational Simulation Only · <span id="footerTime"></span></p>
+  <p style="margin-top:0.35rem;font-size:0.75rem;opacity:0.6;">Simulation created by <strong>Himanshu Chaudhary</strong> · Avinash Kak Course</p>
+</footer>
 
 <script src="simulation.js"></script>
 </body>
