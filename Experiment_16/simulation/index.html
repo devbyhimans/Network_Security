@@ -9,8 +9,174 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet"/>
   <link rel="stylesheet" href="style.css"/>
+  <style>
+    /* ── TEACHING POPUP OVERLAY ── */
+    #teachingOverlay {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.55);
+      z-index: 9999;
+      align-items: flex-start;
+      justify-content: flex-end;
+      padding: 80px 2rem 0 0;
+      pointer-events: none;
+    }
+    .teaching-popup {
+      pointer-events: auto;
+      background: rgba(3, 7, 18, 0.97);
+      border: 1.5px solid #06b6d4;
+      border-radius: 14px;
+      padding: 1.2rem 1.4rem;
+      max-width: 360px;
+      width: 100%;
+      box-shadow: 0 8px 40px rgba(6,182,212,0.3);
+      backdrop-filter: blur(20px);
+      font-family: 'Outfit', sans-serif;
+    }
+    .popup-header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.88rem;
+      font-weight: 700;
+      margin-bottom: 0.75rem;
+      color: #06b6d4;
+    }
+    .popup-icon { font-size: 1.1rem; }
+    .popup-title { flex: 1; }
+    .popup-close {
+      background: none;
+      border: none;
+      color: #64748b;
+      cursor: pointer;
+      font-size: 0.85rem;
+      padding: 2px 4px;
+      border-radius: 4px;
+      transition: color 0.2s;
+    }
+    .popup-close:hover { color: #fff; }
+    .popup-body {
+      font-size: 0.78rem;
+      line-height: 1.75;
+      color: #94a3b8;
+    }
+    .popup-body code {
+      background: rgba(255,255,255,0.07);
+      border-radius: 4px;
+      padding: 0 4px;
+      color: #06b6d4;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem;
+    }
+    .popup-body b { color: #e2e8f0; }
+
+    /* ── NARRATION BOX ── */
+    #narrationBox {
+      display: flex;
+      align-items: center;
+      position: fixed;
+      bottom: 60px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(3, 7, 18, 0.95);
+      border: 1px solid #06b6d4;
+      border-radius: 10px;
+      padding: 0.65rem 1.2rem;
+      max-width: 800px;
+      width: calc(100% - 4rem);
+      font-family: 'Outfit', sans-serif;
+      font-size: 0.8rem;
+      color: #06b6d4;
+      z-index: 1000;
+      backdrop-filter: blur(20px);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+      transition: border-color 0.4s, color 0.4s;
+      pointer-events: none;
+    }
+
+    /* ── ANIMATIONS ── */
+    @keyframes fadeInPop {
+      from { opacity: 0; transform: translateY(-12px) scale(0.96); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes fadeOutPop {
+      from { opacity: 1; transform: translateY(0) scale(1); }
+      to   { opacity: 0; transform: translateY(-12px) scale(0.96); }
+    }
+    @keyframes narrationPulse {
+      0%, 100% { box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
+      50%       { box-shadow: 0 4px 30px rgba(6,182,212,0.25); }
+    }
+    #narrationBox { animation: narrationPulse 3s ease infinite; }
+
+    /* ── PACKET DOT LABELS ── */
+    .packet-dot { position: relative !important; }
+
+    /* ── STEP ANNOTATIONS IN TERMINAL ── */
+    .term-line.syn { color: #ef4444; }
+    .term-line.prompt { color: #06b6d4; font-weight: 600; }
+    .term-line.divider { color: #1e293b; }
+    .term-line.warn { color: #f59e0b; }
+    .term-line.success { color: #22c55e; }
+    .term-line.out { color: #94a3b8; }
+    .term-line.cmd { color: #8b5cf6; }
+    .term-line.port-open { color: #22c55e; font-weight: 700; font-size: 0.88rem; }
+
+    /* Packet dot improvements */
+    .packet-dot.scan {
+      background: #8b5cf6 !important;
+      box-shadow: 0 0 12px #8b5cf6 !important;
+      width: 12px !important; height: 12px !important;
+    }
+    .packet-dot.ping {
+      background: #06b6d4 !important;
+      box-shadow: 0 0 12px #06b6d4 !important;
+      width: 12px !important; height: 12px !important;
+    }
+    .packet-dot.syn {
+      background: #ef4444 !important;
+      box-shadow: 0 0 16px #ef4444 !important;
+      width: 14px !important; height: 14px !important;
+    }
+
+    /* ── STRESSED VICTIM ── */
+    @keyframes stress-pulse {
+      0% { box-shadow: 0 0 20px rgba(239,68,68,0.2); }
+      100% { box-shadow: 0 0 40px rgba(239,68,68,0.5); }
+    }
+    .victim-card.stressed {
+      border-color: var(--accent-red, #ef4444) !important;
+      animation: stress-pulse 0.4s infinite alternate;
+    }
+
+    /* ── INDICATOR STATES ── */
+    .node-indicator.attack {
+      background: #ef4444 !important;
+      box-shadow: 0 0 12px #ef4444 !important;
+      animation: stress-pulse 0.4s infinite alternate;
+    }
+    .node-indicator.busy {
+      background: #f59e0b !important;
+      box-shadow: 0 0 8px #f59e0b !important;
+    }
+    .node-indicator.on {
+      background: #22c55e !important;
+      box-shadow: 0 0 8px #22c55e !important;
+    }
+
+    /* ── BADGE IN TABLE ── */
+    .syn-row td { color: rgba(239,68,68,0.9) !important; }
+    .syn-row { background: rgba(239,68,68,0.04) !important; }
+  </style>
 </head>
 <body>
+
+<!-- ────────────────────────── TEACHING OVERLAY ────────────────────────── -->
+<div id="teachingOverlay" onclick="if(event.target===this)closeTeachingPopup()"></div>
+
+<!-- ────────────────────────── NARRATION BOX ────────────────────────── -->
+<div id="narrationBox" style="display:none"></div>
 
 <!-- ──────────────────────────── AUTHOR CREDIT BAR ──────────────────────────── -->
 <div style="background:linear-gradient(90deg,rgba(6,182,212,0.15),rgba(139,92,246,0.15));border-bottom:1px solid rgba(6,182,212,0.25);padding:0.45rem 2rem;display:flex;align-items:center;gap:0.75rem;font-family:'Outfit',sans-serif;font-size:0.78rem;">
@@ -57,6 +223,7 @@
         <div class="node-ip">10.0.0.3</div>
         <div class="node-tag">attacker_node</div>
         <div class="node-caps">NET_RAW · NET_ADMIN</div>
+        <div style="font-size:0.64rem;color:#8b5cf6;margin-top:4px">Runs: DoS5.py (Scapy)</div>
         <div class="node-indicator" id="attackerIndicator"></div>
       </div>
 
@@ -73,6 +240,7 @@
         <div class="node-ip">10.0.0.8</div>
         <div class="node-tag">victim_node</div>
         <div class="node-caps">Port 8080 (nc)</div>
+        <div style="font-size:0.64rem;color:#06b6d4;margin-top:4px">Runs: nc -lvkp 8080</div>
         <div class="node-indicator" id="victimIndicator"></div>
       </div>
     </div>
@@ -97,6 +265,14 @@
       </div>
     </div>
   </div>
+
+  <!-- Phase Legend -->
+  <div style="display:flex;gap:1.5rem;justify-content:center;flex-wrap:wrap;margin:0.75rem 0;font-family:'Outfit',sans-serif;font-size:0.72rem;color:#64748b;">
+    <span>🔵 <b style="color:#06b6d4">Cyan dot</b> = ICMP / normal packet</span>
+    <span>🟣 <b style="color:#8b5cf6">Purple dot</b> = Port scan TCP SYN probe</span>
+    <span>🔴 <b style="color:#ef4444">Red dot</b> = SYN flood packet (attack)</span>
+    <span>💡 <b style="color:#f59e0b">Yellow popups</b> = Teaching explanations</span>
+  </div>
 </section>
 
 <!-- ──────────────────────────── TABS ──────────────────────────── -->
@@ -111,6 +287,11 @@
 
   <!-- ── SETUP TAB ── -->
   <div class="tab-content active" id="tab-setup">
+    <!-- Teaching hint banner -->
+    <div style="background:rgba(6,182,212,0.07);border:1px solid rgba(6,182,212,0.2);border-radius:10px;padding:0.75rem 1.2rem;margin-bottom:1.2rem;font-family:'Outfit',sans-serif;font-size:0.8rem;color:#94a3b8;display:flex;align-items:center;gap:0.75rem;">
+      <span style="font-size:1.2rem">🎓</span>
+      <div><b style="color:#06b6d4">Teaching Mode Active:</b> Click each ▶ Run button in order. A popup will explain what each command does and why. Watch the network diagram light up as containers start!</div>
+    </div>
     <div class="two-col">
       <div class="panel">
         <h3 class="panel-title">🐳 Docker Environment Setup</h3>
@@ -152,7 +333,7 @@
             <div class="cmd-num">05</div>
             <div class="cmd-body">
               <div class="cmd-label">Install Packages on Attacker</div>
-              <code class="cmd-code">apt install -y python3 python3-pip python3-venv tcpdump net-tools &amp;&amp; pip install scapy</code>
+              <code class="cmd-code">apt install -y python3 python3-pip tcpdump &amp;&amp; pip install scapy</code>
             </div>
             <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
           </div>
@@ -167,8 +348,8 @@
           <div class="cmd-item" data-cmd="ping 10.0.0.8">
             <div class="cmd-num">07</div>
             <div class="cmd-body">
-              <div class="cmd-label">Test Connectivity</div>
-              <code class="cmd-code">ping 10.0.0.8</code>
+              <div class="cmd-label">Test Connectivity (ICMP Ping)</div>
+              <code class="cmd-code">ping 10.0.0.8 -c 4</code>
             </div>
             <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
           </div>
@@ -183,6 +364,7 @@
             <span class="term-title">attacker_node:/root#</span>
           </div>
           <div class="term-body" id="setupTerminalBody">
+            <div class="term-line" style="color:#64748b;font-style:italic"># Click ▶ Run on step 1 to begin. Explanations will pop up automatically.</div>
             <div class="term-line prompt">root@attacker_node:~# <span class="cursor">█</span></div>
           </div>
         </div>
@@ -199,6 +381,11 @@
 
   <!-- ── PORT SCAN TAB ── -->
   <div class="tab-content" id="tab-portscan">
+    <!-- Teaching hint -->
+    <div style="background:rgba(139,92,246,0.07);border:1px solid rgba(139,92,246,0.2);border-radius:10px;padding:0.75rem 1.2rem;margin-bottom:1.2rem;font-family:'Outfit',sans-serif;font-size:0.8rem;color:#94a3b8;display:flex;align-items:center;gap:0.75rem;">
+      <span style="font-size:1.2rem">🔍</span>
+      <div><b style="color:#8b5cf6">Phase 1 — Reconnaissance:</b> Before attacking, the attacker needs to know which ports are open. The scanner tries to connect to each port — a SYN-ACK response means the port is open!</div>
+    </div>
     <div class="two-col">
       <div class="panel">
         <h3 class="panel-title">🔍 Port Scanner Configuration</h3>
@@ -227,8 +414,18 @@
 
         <div class="scan-info-box" id="scanInfo">
           <div class="scan-info-item"><span>Command:</span><code>python3 port_scan.py 10.0.0.8 8000 8100</code></div>
-          <div class="scan-info-item"><span>Method:</span> TCP Connect Scan</div>
-          <div class="scan-info-item"><span>Algorithm:</span> Iterative socket connect with timeout</div>
+          <div class="scan-info-item"><span>Method:</span> TCP Connect Scan (socket.connect)</div>
+          <div class="scan-info-item"><span>Algorithm:</span> Iterative socket.connect() with timeout</div>
+          <div class="scan-info-item"><span>Output:</span> openports.txt → one open port per line</div>
+        </div>
+
+        <!-- Concept mini-card -->
+        <div style="background:rgba(139,92,246,0.08);border:1px solid rgba(139,92,246,0.25);border-radius:10px;padding:0.85rem;margin-top:1rem;font-family:'Outfit',sans-serif;font-size:0.74rem;color:#94a3b8;line-height:1.7">
+          <div style="color:#8b5cf6;font-weight:700;margin-bottom:0.5rem">📚 How it Works</div>
+          <div>Attacker → <code style="color:#06b6d4">SYN</code> → Port N</div>
+          <div style="margin-left:1rem">Port OPEN: ← <code style="color:#22c55e">SYN-ACK</code> ✅</div>
+          <div style="margin-left:1rem">Port CLOSED: ← <code style="color:#ef4444">RST</code> ❌</div>
+          <div style="margin-left:1rem">Port FILTERED: (no reply) ⏱️</div>
         </div>
       </div>
 
@@ -240,11 +437,12 @@
             <span class="term-title">attacker_node:/root# python3 port_scan.py</span>
           </div>
           <div class="term-body" id="scanTerminalBody">
+            <div class="term-line" style="color:#64748b;font-style:italic"># Configure scanner and click Start Port Scan.</div>
             <div class="term-line prompt">root@attacker_node:~# <span class="cursor">█</span></div>
           </div>
         </div>
         <div class="open-ports-panel" id="openPortsPanel" style="display:none">
-          <h4>📂 openports.txt</h4>
+          <h4>📂 openports.txt — Discovered Ports</h4>
           <div id="openPortsList"></div>
         </div>
       </div>
@@ -253,6 +451,11 @@
 
   <!-- ── DOS ATTACK TAB ── -->
   <div class="tab-content" id="tab-dos">
+    <!-- Teaching hint -->
+    <div style="background:rgba(239,68,68,0.07);border:1px solid rgba(239,68,68,0.2);border-radius:10px;padding:0.75rem 1.2rem;margin-bottom:1.2rem;font-family:'Outfit',sans-serif;font-size:0.8rem;color:#94a3b8;display:flex;align-items:center;gap:0.75rem;">
+      <span style="font-size:1.2rem">💥</span>
+      <div><b style="color:#ef4444">Phase 2 — SYN Flood DoS:</b> We now exploit port 8080 (found in Phase 1). We send thousands of SYN packets with a fake source IP — victim allocates slots but never gets ACK, exhausting the connection table!</div>
+    </div>
     <div class="two-col">
       <div class="panel">
         <h3 class="panel-title">💥 SYN Flood DoS Configuration</h3>
@@ -260,7 +463,7 @@
           ⚠️ <strong>Educational Simulation Only.</strong> This simulates a SYN Flood attack within an isolated Docker environment. Never perform this on real networks.
         </div>
         <div class="form-group">
-          <label for="dosSrc">Spoofed Source IP</label>
+          <label for="dosSrc">Spoofed Source IP <span style="color:#ef4444;font-size:0.7rem">(fake — victim's reply goes nowhere)</span></label>
           <input type="text" id="dosSrc" value="10.0.0.99" class="inp"/>
         </div>
         <div class="form-group">
@@ -268,7 +471,7 @@
           <input type="text" id="dosDest" value="10.0.0.8" class="inp"/>
         </div>
         <div class="form-group">
-          <label for="dosPort">Destination Port</label>
+          <label for="dosPort">Destination Port <span style="color:#22c55e;font-size:0.7rem">(discovered in Port Scan!)</span></label>
           <input type="number" id="dosPort" value="8080" class="inp"/>
         </div>
         <div class="form-group">
@@ -283,8 +486,8 @@
         <div class="scan-info-box">
           <div class="scan-info-item"><span>Script:</span><code>python3 DoS5.py 10.0.0.99 10.0.0.8 8080 50</code></div>
           <div class="scan-info-item"><span>Attack Type:</span> SYN Flood (TCP Half-Open)</div>
-          <div class="scan-info-item"><span>Tool:</span> Scapy packet crafting</div>
-          <div class="scan-info-item"><span>Flag:</span> SYN (0x02)</div>
+          <div class="scan-info-item"><span>Tool:</span> Scapy — raw packet crafting library</div>
+          <div class="scan-info-item"><span>TCP Flag:</span> SYN (0x02) only — no ACK ever sent</div>
         </div>
       </div>
 
@@ -296,6 +499,7 @@
             <span class="term-title">attacker_node:/root# python3 DoS5.py</span>
           </div>
           <div class="term-body" id="dosTerminalBody">
+            <div class="term-line" style="color:#64748b;font-style:italic"># Click Launch SYN Flood to start the attack. Live explanations will appear!</div>
             <div class="term-line prompt">root@attacker_node:~# <span class="cursor">█</span></div>
           </div>
         </div>
@@ -317,7 +521,7 @@
             <div class="pkt-layer ip-layer">
               <span class="layer-name">IP Layer</span>
               <div class="layer-fields">
-                <span>src = <strong id="pktSrc">10.0.0.99</strong></span>
+                <span>src = <strong id="pktSrc">10.0.0.99</strong> <span style="color:#ef4444;font-size:0.68rem">← SPOOFED!</span></span>
                 <span>dst = <strong>10.0.0.8</strong></span>
                 <span>proto = TCP</span>
               </div>
@@ -325,7 +529,7 @@
             <div class="pkt-layer tcp-layer">
               <span class="layer-name">TCP Layer</span>
               <div class="layer-fields">
-                <span>flags = <strong class="flag-syn">S (SYN)</strong></span>
+                <span>flags = <strong class="flag-syn">S (SYN)</strong> <span style="color:#ef4444;font-size:0.68rem">← only SYN, no ACK!</span></span>
                 <span>sport = <strong id="pktSport">RandShort()</strong></span>
                 <span>dport = <strong id="pktDport">8080</strong></span>
               </div>
@@ -340,6 +544,11 @@
   <div class="tab-content" id="tab-capture">
     <div class="panel full-panel">
       <h3 class="panel-title">📡 TCPDump Packet Capture Viewer</h3>
+      <!-- Teaching hint -->
+      <div style="background:rgba(6,182,212,0.07);border:1px solid rgba(6,182,212,0.2);border-radius:10px;padding:0.75rem 1.2rem;margin-bottom:1.2rem;font-family:'Outfit',sans-serif;font-size:0.8rem;color:#94a3b8;display:flex;align-items:center;gap:0.75rem;">
+        <span style="font-size:1.2rem">📡</span>
+        <div><b style="color:#06b6d4">tcpdump</b> is a packet capture tool. It shows every packet arriving on the victim. During a SYN flood, you'll see <b style="color:#ef4444">ONLY [S] SYN packets</b> — no [A] ACK responses, because the source IP is fake!</div>
+      </div>
       <div class="capture-controls">
         <div class="form-group inline">
           <label>Interface</label>
@@ -361,6 +570,12 @@
       </div>
       <div class="tcpdump-cmd" id="tcpdumpCmd">
         <span>$</span> <code>tcpdump -vvv -nn -i eth0 host 10.0.0.8 -s 1514 -S -X -c 20</code>
+      </div>
+      <!-- Legend -->
+      <div style="display:flex;gap:1rem;flex-wrap:wrap;margin:0.5rem 0 0.75rem;font-size:0.72rem;font-family:'Outfit',sans-serif;color:#64748b;">
+        <span style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.3);border-radius:4px;padding:2px 8px;">🔴 Red row = SYN flood packet (spoofed src IP)</span>
+        <span style="background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.3);border-radius:4px;padding:2px 8px;">🟢 Normal row = Legitimate traffic</span>
+        <span style="background:rgba(139,92,246,0.08);border:1px solid rgba(139,92,246,0.3);border-radius:4px;padding:2px 8px;">[S] = SYN · [S.] = SYN-ACK · [A] = ACK · [R] = RST</span>
       </div>
       <div class="capture-table-wrapper">
         <table class="capture-table" id="captureTable">
@@ -423,9 +638,9 @@
             <tr><td>3</td><td>Launch Attacker</td><td>docker run</td><td class="res-ok">attacker_node @ 10.0.0.3</td></tr>
             <tr><td>4</td><td>Start TCP Listener</td><td>nc -lvkp 8080</td><td class="res-ok">Listening on 0.0.0.0:8080</td></tr>
             <tr><td>5</td><td>Verify Connectivity</td><td>ping / nc -vz</td><td class="res-ok">Connection succeeded</td></tr>
-            <tr><td>6</td><td>Port Scan</td><td>port_scan.py</td><td class="res-warn">Open: 8080 (http-alt)</td></tr>
-            <tr><td>7</td><td>SYN Flood Attack</td><td>DoS5.py + Scapy</td><td class="res-err">50 SYN packets sent to 10.0.0.8:8080</td></tr>
-            <tr><td>8</td><td>Packet Capture</td><td>tcpdump</td><td class="res-ok">SYN packets visible, no ACK response</td></tr>
+            <tr><td>6</td><td>Port Scan (8000-8100)</td><td>port_scan.py</td><td class="res-warn">Open: 8080 (http-alt) — netcat</td></tr>
+            <tr><td>7</td><td>SYN Flood Attack</td><td>DoS5.py + Scapy</td><td class="res-err">50 SYN packets sent, victim table flooded</td></tr>
+            <tr><td>8</td><td>Packet Capture</td><td>tcpdump</td><td class="res-ok">SYN packets visible, zero ACK responses</td></tr>
           </tbody>
         </table>
       </div>
@@ -433,7 +648,7 @@
       <div class="report-section">
         <h4>📝 Conclusion</h4>
         <p class="conclusion-text">
-          A secure Docker-based network security laboratory was successfully created. Network connectivity between containers was verified using <code>ping</code>, <code>netcat</code>, and a Python port scanner. The <code>port_scan.py</code> program detected open TCP port <strong>8080</strong> and saved results in <code>openports.txt</code>. The <code>DoS5.py</code> script demonstrated a SYN Flood attack by crafting and sending 50 half-open TCP connection packets using Scapy. TCPDump captures confirmed that SYN packets arrived at the victim with no valid source IP for reply, illustrating how a SYN Flood can exhaust a server's connection table. The Docker environment provided complete isolation, ensuring no impact on external networks.
+          A secure Docker-based network security laboratory was successfully created. Network connectivity between containers was verified using <code>ping</code>, <code>netcat</code>, and a Python port scanner. The <code>port_scan.py</code> program detected open TCP port <strong>8080</strong> and saved results in <code>openports.txt</code>. The <code>DoS5.py</code> script demonstrated a SYN Flood attack by crafting and sending 50 half-open TCP connection packets using Scapy with a spoofed source IP. TCPDump captures confirmed that SYN packets arrived at the victim with no valid source IP for reply, illustrating how a SYN Flood can exhaust a server's connection table. The Docker environment provided complete isolation, ensuring no impact on external networks.
         </p>
       </div>
 
@@ -443,11 +658,11 @@
           <div class="outcome-item">✅ Docker bridge networking and static IP assignment</div>
           <div class="outcome-item">✅ Container-to-container communication</div>
           <div class="outcome-item">✅ TCP connectivity testing with netcat</div>
-          <div class="outcome-item">✅ Socket-based port scanning</div>
-          <div class="outcome-item">✅ TCP listening services</div>
-          <div class="outcome-item">✅ Scapy for raw packet crafting</div>
-          <div class="outcome-item">✅ SYN Flood DoS attack mechanism</div>
-          <div class="outcome-item">✅ Packet inspection with tcpdump</div>
+          <div class="outcome-item">✅ Socket-based port scanning (TCP connect scan)</div>
+          <div class="outcome-item">✅ TCP listening services and port states (open/closed/filtered)</div>
+          <div class="outcome-item">✅ Scapy for raw packet crafting with spoofed source IPs</div>
+          <div class="outcome-item">✅ SYN Flood DoS attack mechanism and half-open connections</div>
+          <div class="outcome-item">✅ Packet inspection with tcpdump — identifying attack signatures</div>
           <div class="outcome-item">✅ Reading service info from /etc/services</div>
         </div>
       </div>

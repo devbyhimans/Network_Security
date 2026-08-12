@@ -5,9 +5,111 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 <title>Experiment 17 — DNS Spoofing Attack | Network Security Lab</title>
 <meta name="description" content="Interactive simulation of a DNS Spoofing Attack demonstrating cache poisoning via forged DNS responses with spoofed transaction IDs. Avinash Kak, Purdue University Network Security course."/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet"/>
 <link rel="stylesheet" href="style.css"/>
+<style>
+  /* ── TEACHING POPUP OVERLAY ── */
+  #teachingOverlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.55);
+    z-index: 9999;
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding: 80px 2rem 0 0;
+    pointer-events: none;
+  }
+  .teaching-popup {
+    pointer-events: auto;
+    background: rgba(3, 7, 18, 0.97);
+    border: 1.5px solid #06b6d4;
+    border-radius: 14px;
+    padding: 1.2rem 1.4rem;
+    max-width: 360px;
+    width: 100%;
+    box-shadow: 0 8px 40px rgba(6,182,212,0.3);
+    backdrop-filter: blur(20px);
+    font-family: 'Outfit', sans-serif;
+  }
+  .popup-header {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.88rem;
+    font-weight: 700;
+    margin-bottom: 0.75rem;
+    color: #06b6d4;
+  }
+  .popup-icon { font-size: 1.1rem; }
+  .popup-title { flex: 1; }
+  .popup-close {
+    background: none;
+    border: none;
+    color: #64748b;
+    cursor: pointer;
+    font-size: 0.85rem;
+    padding: 2px 4px;
+    border-radius: 4px;
+    transition: color 0.2s;
+  }
+  .popup-close:hover { color: #fff; }
+  .popup-body {
+    font-size: 0.78rem;
+    line-height: 1.75;
+    color: #94a3b8;
+  }
+  .popup-body code {
+    background: rgba(255,255,255,0.07);
+    border-radius: 4px;
+    padding: 0 4px;
+    color: #06b6d4;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.76rem;
+  }
+  .popup-body b { color: #e2e8f0; }
+  /* ── NARRATION BOX ── */
+  #narrationBox {
+    display: flex;
+    align-items: center;
+    position: fixed;
+    bottom: 60px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(3, 7, 18, 0.95);
+    border: 1px solid #06b6d4;
+    border-radius: 10px;
+    padding: 0.65rem 1.2rem;
+    max-width: 820px;
+    width: calc(100% - 4rem);
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.8rem;
+    color: #06b6d4;
+    z-index: 1000;
+    backdrop-filter: blur(20px);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+    transition: border-color 0.4s, color 0.4s;
+    pointer-events: none;
+  }
+  /* Packet dot types */
+  .packet-dot.dns-query { background: #06b6d4 !important; box-shadow: 0 0 12px #06b6d4 !important; }
+  .packet-dot.dns-legit { background: #22c55e !important; box-shadow: 0 0 12px #22c55e !important; }
+  .packet-dot.spoof { background: #ef4444 !important; box-shadow: 0 0 14px #ef4444 !important; width: 12px !important; height: 12px !important; }
+  .packet-dot.rogue-conn { background: #f59e0b !important; box-shadow: 0 0 14px #f59e0b !important; }
+  /* Active DNS step highlight */
+  .dns-step.active-step { background: rgba(6,182,212,0.2) !important; border-color: #06b6d4 !important; color: #06b6d4 !important; }
+  .dns-step.danger-step { background: rgba(239,68,68,0.2) !important; border-color: #ef4444 !important; color: #ef4444 !important; }
+</style>
 </head>
 <body>
+
+<!-- ══════════════ TEACHING OVERLAY ══════════════ -->
+<div id="teachingOverlay" onclick="if(event.target===this)closeTeachingPopup()"></div>
+
+<!-- ══════════════ NARRATION BOX ══════════════ -->
+<div id="narrationBox" style="display:none"></div>
 
 <!-- ═══════════ AUTHOR CREDIT BAR ═══════════ -->
 <div style="background:linear-gradient(90deg,rgba(6,182,212,0.15),rgba(139,92,246,0.15));border-bottom:1px solid rgba(6,182,212,0.25);padding:0.45rem 2rem;display:flex;align-items:center;gap:0.75rem;font-family:'Outfit',sans-serif;font-size:0.78rem;">

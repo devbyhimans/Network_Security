@@ -10,14 +10,14 @@
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet"/>
   <link rel="stylesheet" href="style.css"/>
   <style>
-    /* Specific styles for Exp 18 Firewall elements */
+    /* Firewall wall element */
     .firewall-wall {
       position: absolute;
       left: -10px;
       top: 50%;
       transform: translateY(-50%);
-      width: 6px;
-      height: 80%;
+      width: 8px;
+      height: 85%;
       background: rgba(239, 68, 68, 0.2);
       border-radius: 4px;
       box-shadow: 0 0 5px rgba(239, 68, 68, 0.2);
@@ -26,23 +26,132 @@
     }
     .firewall-wall.active {
       background: #ef4444;
-      box-shadow: 0 0 15px #ef4444;
+      box-shadow: 0 0 20px #ef4444;
     }
     .firewall-wall.allow {
       background: #22c55e;
-      box-shadow: 0 0 15px #22c55e;
+      box-shadow: 0 0 20px #22c55e;
     }
     .packet-dot.dropped {
-      background: #ef4444;
-      box-shadow: 0 0 15px #ef4444;
+      background: #ef4444 !important;
+      box-shadow: 0 0 15px #ef4444 !important;
     }
     .packet-dot.allowed {
-      background: #22c55e;
-      box-shadow: 0 0 15px #22c55e;
+      background: #22c55e !important;
+      box-shadow: 0 0 15px #22c55e !important;
+    }
+
+    /* TEACHING POPUP OVERLAY */
+    #teachingOverlay {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.55);
+      z-index: 9999;
+      align-items: flex-start;
+      justify-content: flex-end;
+      padding: 80px 2rem 0 0;
+      pointer-events: none;
+    }
+    .teaching-popup {
+      pointer-events: auto;
+      background: rgba(3, 7, 18, 0.97);
+      border: 1.5px solid #06b6d4;
+      border-radius: 14px;
+      padding: 1.2rem 1.4rem;
+      max-width: 380px;
+      width: 100%;
+      box-shadow: 0 8px 40px rgba(6,182,212,0.3);
+      backdrop-filter: blur(20px);
+      font-family: 'Outfit', sans-serif;
+    }
+    .popup-header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.88rem;
+      font-weight: 700;
+      margin-bottom: 0.75rem;
+    }
+    .popup-icon { font-size: 1.1rem; }
+    .popup-title { flex: 1; }
+    .popup-close {
+      background: none;
+      border: none;
+      color: #64748b;
+      cursor: pointer;
+      font-size: 0.85rem;
+      padding: 2px 4px;
+      border-radius: 4px;
+      transition: color 0.2s;
+    }
+    .popup-close:hover { color: #fff; }
+    .popup-body {
+      font-size: 0.78rem;
+      line-height: 1.75;
+      color: #94a3b8;
+    }
+    .popup-body code {
+      background: rgba(255,255,255,0.07);
+      border-radius: 4px;
+      padding: 0 4px;
+      color: #06b6d4;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem;
+    }
+    .popup-body b { color: #e2e8f0; }
+
+    /* NARRATION BOX */
+    #narrationBox {
+      display: flex;
+      align-items: center;
+      position: fixed;
+      bottom: 60px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(3, 7, 18, 0.95);
+      border: 1px solid #06b6d4;
+      border-radius: 10px;
+      padding: 0.65rem 1.2rem;
+      max-width: 820px;
+      width: calc(100% - 4rem);
+      font-family: 'Outfit', sans-serif;
+      font-size: 0.8rem;
+      color: #06b6d4;
+      z-index: 1000;
+      backdrop-filter: blur(20px);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+      transition: border-color 0.4s, color 0.4s;
+      pointer-events: none;
+    }
+
+    /* Boom explosion animation */
+    @keyframes boomFade {
+      0% { opacity:1; transform:scale(1); }
+      100% { opacity:0; transform:scale(2); }
+    }
+
+    /* Terminal line types */
+    .term-line.cmd { color: #8b5cf6; font-weight: 600; }
+    .term-line.out { color: #94a3b8; }
+    .term-line.success { color: #22c55e; }
+    .term-line.warn { color: #f59e0b; }
+    .term-line.error { color: #ef4444; }
+
+    /* Indicator states */
+    .node-indicator.on {
+      background: #22c55e !important;
+      box-shadow: 0 0 8px #22c55e !important;
     }
   </style>
 </head>
 <body>
+
+<!-- TEACHING OVERLAY -->
+<div id="teachingOverlay" onclick="if(event.target===this)closeTeachingPopup()"></div>
+
+<!-- NARRATION BOX -->
+<div id="narrationBox" style="display:none"></div>
 
 <!-- ──────────────────────────── AUTHOR CREDIT BAR ──────────────────────────── -->
 <div style="background:linear-gradient(90deg,rgba(6,182,212,0.15),rgba(139,92,246,0.15));border-bottom:1px solid rgba(6,182,212,0.25);padding:0.45rem 2rem;display:flex;align-items:center;gap:0.75rem;font-family:'Outfit',sans-serif;font-size:0.78rem;">
@@ -270,19 +379,33 @@
       <div class="panel">
         <h3 class="panel-title">🎯 Test Traffic Rules</h3>
         <p class="panel-desc">Send various types of traffic from the attacker node to see if the victim firewall allows or drops it.</p>
-        
-        <div class="form-group" style="margin-top: 1.5rem">
+
+        <!-- Teaching hint -->
+        <div style="background:rgba(6,182,212,0.07);border:1px solid rgba(6,182,212,0.2);border-radius:10px;padding:0.75rem 1rem;margin-bottom:1rem;font-family:'Outfit',sans-serif;font-size:0.75rem;color:#94a3b8;">
+          <b style="color:#06b6d4">🎓 How to Read Results:</b><br>
+          • <span style="color:#22c55e">Green packet</span> = Matched an ACCEPT rule → allowed through 🟢<br>
+          • <span style="color:#ef4444">Red packet + 💥</span> = No matching rule → REJECT (icmp-host-prohibited) 🔴
+        </div>
+
+        <div class="form-group" style="margin-top: 1rem">
           <label for="trafficType">Traffic Type:</label>
           <select id="trafficType" class="inp" style="background:#1e293b; color:#fff; border:1px solid #334155; padding:0.75rem; border-radius:6px; width:100%; font-family: 'JetBrains Mono', monospace;">
-            <option value="icmp">Ping (ICMP) -> Expect ACCEPT</option>
-            <option value="ssh">SSH (TCP 22) -> Expect ACCEPT</option>
-            <option value="http">HTTP (TCP 80) -> Expect ACCEPT</option>
-            <option value="https">HTTPS (TCP 443) -> Expect ACCEPT</option>
-            <option value="telnet">Telnet (TCP 23) -> Expect REJECT</option>
-            <option value="dns">DNS (UDP 53) -> Expect REJECT</option>
+            <option value="icmp">🟢 Ping (ICMP) — Expect ACCEPT</option>
+            <option value="ssh">🟢 SSH (TCP 22) — Expect ACCEPT</option>
+            <option value="http">🟢 HTTP (TCP 80) — Expect ACCEPT</option>
+            <option value="https">🟢 HTTPS (TCP 443) — Expect ACCEPT</option>
+            <option value="telnet">🔴 Telnet (TCP 23) — Expect REJECT</option>
+            <option value="dns">🔴 DNS (UDP 53) — Expect REJECT</option>
           </select>
         </div>
-        
+
+        <!-- Quick rule reference -->
+        <div style="background:rgba(139,92,246,0.07);border:1px solid rgba(139,92,246,0.2);border-radius:10px;padding:0.85rem;margin-top:1rem;font-family:'JetBrains Mono',sans-serif;font-size:0.72rem;color:#94a3b8;">
+          <div style="color:#8b5cf6;font-weight:700;margin-bottom:0.5rem;font-family:'Outfit',sans-serif;">📜 Active Firewall Rules</div>
+          <div style="color:#22c55e">✅ ACCEPT: lo, ICMP, TCP 22, 80, 443, VPN, ESTABLISHED</div>
+          <div style="color:#ef4444;margin-top:0.25rem">❌ REJECT: Everything else (icmp-host-prohibited)</div>
+        </div>
+
         <button class="action-btn dos-btn" id="btn-send" onclick="sendTraffic()" style="margin-top:1.5rem; background:#8b5cf6;">
           <span>🎯 Fire Traffic</span>
         </button>
@@ -308,8 +431,12 @@
   <div class="tab-content" id="tab-capture" style="display:none">
     <div class="panel full-panel">
       <h3 class="panel-title">📡 iptables Log / Capture Viewer</h3>
+      <div style="background:rgba(6,182,212,0.07);border:1px solid rgba(6,182,212,0.2);border-radius:10px;padding:0.75rem 1.2rem;margin-bottom:1.2rem;font-family:'Outfit',sans-serif;font-size:0.8rem;color:#94a3b8;display:flex;align-items:center;gap:0.75rem;">
+        <span style="font-size:1.2rem">📋</span>
+        <div>This log shows each test packet result. <b style="color:#22c55e">ACCEPTED</b> packets matched a specific rule; <b style="color:#ef4444">REJECTED</b> packets hit the default deny rule. The last column explains which rule matched (or didn't).</div>
+      </div>
       <div class="tcpdump-cmd">
-        <span>$</span> <code>Simulated firewall log / capture output</code>
+        <span>$</span> <code>Simulated firewall log — based on iptables rule matching</code>
       </div>
       <div class="capture-table-wrapper">
         <table class="capture-table" id="captureTable">
@@ -319,11 +446,12 @@
               <th>Source IP</th>
               <th>Dest IP</th>
               <th>Protocol</th>
-              <th>Status / Info</th>
+              <th>Status</th>
+              <th>Rule Explanation</th>
             </tr>
           </thead>
           <tbody id="captureTableBody">
-            <tr class="empty-row"><td colspan="5">No traffic tested yet. Go to Test Traffic tab.</td></tr>
+            <tr class="empty-row"><td colspan="6">No traffic tested yet. Go to Test Traffic tab.</td></tr>
           </tbody>
         </table>
       </div>

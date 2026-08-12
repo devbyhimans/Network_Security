@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Experiment 19 – SOCKS Proxy Client-Server Simulation</title>
+  <meta name="description" content="Interactive simulation of a Docker-based network security lab demonstrating Layer 5 SOCKS proxying with Dante and a custom Python client-server app."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="style.css"/>
+  <style>
+    /* ── TEACHING POPUP OVERLAY ── */
+    #teachingOverlay {
+      display: none;
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.55);
+      z-index: 9999;
+      align-items: flex-start;
+      justify-content: flex-end;
+      padding: 80px 2rem 0 0;
+      pointer-events: none;
+    }
+    .teaching-popup {
+      pointer-events: auto;
+      background: rgba(3, 7, 18, 0.97);
+      border: 1.5px solid #06b6d4;
+      border-radius: 14px;
+      padding: 1.2rem 1.4rem;
+      max-width: 380px;
+      width: 100%;
+      box-shadow: 0 8px 40px rgba(6,182,212,0.3);
+      backdrop-filter: blur(20px);
+      font-family: 'Outfit', sans-serif;
+      animation: fadeInPop 0.25s ease;
+    }
+    .popup-header {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.88rem;
+      font-weight: 700;
+      margin-bottom: 0.75rem;
+      color: #06b6d4;
+    }
+    .popup-icon { font-size: 1.1rem; }
+    .popup-title { flex: 1; }
+    .popup-close {
+      background: none;
+      border: none;
+      color: #64748b;
+      cursor: pointer;
+      font-size: 0.85rem;
+      padding: 2px 4px;
+      border-radius: 4px;
+      transition: color 0.2s;
+    }
+    .popup-close:hover { color: #fff; }
+    .popup-body {
+      font-size: 0.78rem;
+      line-height: 1.75;
+      color: #94a3b8;
+    }
+    .popup-body code {
+      background: rgba(255,255,255,0.07);
+      border-radius: 4px;
+      padding: 0 4px;
+      color: #06b6d4;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem;
+    }
+    .popup-body b { color: #e2e8f0; }
+
+    /* ── NARRATION BOX ── */
+    #narrationBox {
+      display: flex;
+      align-items: center;
+      position: fixed;
+      bottom: 60px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(3, 7, 18, 0.95);
+      border: 1px solid #06b6d4;
+      border-radius: 10px;
+      padding: 0.65rem 1.2rem;
+      max-width: 820px;
+      width: calc(100% - 4rem);
+      font-family: 'Outfit', sans-serif;
+      font-size: 0.8rem;
+      color: #06b6d4;
+      z-index: 1000;
+      backdrop-filter: blur(20px);
+      box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+      transition: border-color 0.4s, color 0.4s;
+      pointer-events: none;
+      animation: narrationPulse 3s ease infinite;
+    }
+
+    /* ── ANIMATIONS ── */
+    @keyframes fadeInPop {
+      from { opacity: 0; transform: translateY(-12px) scale(0.96); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes narrationPulse {
+      0%, 100% { box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
+      50%       { box-shadow: 0 4px 30px rgba(6,182,212,0.25); }
+    }
+
+    /* ── TERMINAL LINE COLORS ── */
+    .term-line.prompt  { color: #06b6d4; font-weight: 600; }
+    .term-line.cmd     { color: #8b5cf6; }
+    .term-line.success { color: #22c55e; }
+    .term-line.out     { color: #94a3b8; }
+    .term-line.warn    { color: #f59e0b; }
+    .term-line.divider { color: #1e293b; }
+
+    /* ── PACKET DOTS ── */
+    .packet-dot.scan {
+      background: #8b5cf6 !important;
+      box-shadow: 0 0 12px #8b5cf6 !important;
+      width: 12px !important; height: 12px !important;
+    }
+    .packet-dot.ping {
+      background: #22c55e !important;
+      box-shadow: 0 0 12px #22c55e !important;
+      width: 12px !important; height: 12px !important;
+    }
+
+    /* ── NODE INDICATOR STATES ── */
+    .node-indicator.on {
+      background: #22c55e !important;
+      box-shadow: 0 0 8px #22c55e !important;
+    }
+    .node-indicator.busy {
+      background: #f59e0b !important;
+      box-shadow: 0 0 8px #f59e0b !important;
+    }
+
+    /* ── MISC LAYOUT ── */
+    .mt-4 { margin-top: 1rem; }
+    .full-panel { width: 100%; }
+    .capture-controls { display: flex; gap: 1rem; align-items: flex-end; margin-bottom: 1rem; flex-wrap: wrap; }
+    .tcpdump-cmd { font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; background: rgba(0,0,0,0.4); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 0.5rem 1rem; margin-bottom: 1rem; color: #94a3b8; }
+    .tcpdump-cmd span { color: #22c55e; margin-right: 0.5rem; }
+    .capture-table-wrapper { overflow-x: auto; }
+    .capture-table { width: 100%; border-collapse: collapse; font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; }
+    .capture-table th, .capture-table td { padding: 0.5rem 0.75rem; border-bottom: 1px solid rgba(255,255,255,0.05); text-align: left; }
+    .capture-table th { color: #64748b; font-weight: 500; background: rgba(0,0,0,0.2); }
+    .capture-table tr:hover { background: rgba(255,255,255,0.03); }
+    .empty-row td { text-align: center; color: #475569; padding: 2rem; }
+
+    /* Report styles */
+    .report-panel { padding: 1rem 0; }
+    .report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px,1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    .report-card { background: rgba(15,23,42,0.75); border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 1.2rem; }
+    .report-card .report-icon { font-size: 1.8rem; margin-bottom: 0.5rem; }
+    .report-card h4 { color: #f1f5f9; margin-bottom: 0.5rem; font-size: 0.9rem; }
+    .report-card p { color: #94a3b8; font-size: 0.78rem; line-height: 1.6; }
+    .report-section { margin-top: 1.5rem; }
+    .report-section h4 { color: #f1f5f9; margin-bottom: 0.75rem; }
+    .obs-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    .obs-table th, .obs-table td { padding: 0.6rem 1rem; border-bottom: 1px solid rgba(255,255,255,0.07); text-align: left; }
+    .obs-table th { color: #64748b; background: rgba(0,0,0,0.2); }
+    .res-ok { color: #22c55e; }
+    .res-warn { color: #f59e0b; }
+    .res-err { color: #ef4444; }
+  </style>
+</head>
+<body>
+
+<!-- ────────────────────────── TEACHING OVERLAY ────────────────────────── -->
+<div id="teachingOverlay" onclick="if(event.target===this)closeTeachingPopup()"></div>
+
+<!-- ────────────────────────── NARRATION BOX ────────────────────────── -->
+<div id="narrationBox" style="display:none"></div>
+
+<!-- ──────────────────────────── AUTHOR CREDIT BAR ──────────────────────────── -->
+<div style="background:linear-gradient(90deg,rgba(6,182,212,0.15),rgba(139,92,246,0.15));border-bottom:1px solid rgba(6,182,212,0.25);padding:0.45rem 2rem;display:flex;align-items:center;gap:0.75rem;font-family:'Outfit',sans-serif;font-size:0.78rem;">
+  <span style="font-size:1rem;">✨</span>
+  <span style="color:#64748b;">Simulation created by</span>
+  <strong style="background:linear-gradient(90deg,#06b6d4,#8b5cf6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-size:0.88rem;letter-spacing:0.02em;">Himanshu Chaudhary</strong>
+  <span style="color:#334155;margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:0.68rem;">Experiment 19 · Network Security Lab · Avinash Kak, Purdue University</span>
+</div>
+
+<!-- ──────────────────────────── HEADER ──────────────────────────── -->
+<header class="site-header">
+  <div class="header-glow"></div>
+  <div class="header-inner">
+    <div class="header-badge">EXP 19</div>
+    <div class="header-text">
+      <h1>Docker Network Security Lab</h1>
+      <p>SOCKS Proxy &amp; Transparent Application Tunneling (Dante)</p>
+    </div>
+    <div class="header-status" id="globalStatus">
+      <span class="status-dot idle"></span>
+      <span id="statusText">Ready</span>
+    </div>
+  </div>
+</header>
+
+<!-- ──────────────────────────── NETWORK DIAGRAM ──────────────────────────── -->
+<section class="network-diagram-section">
+  <h2 class="section-title">Lab Architecture – Docker Bridge Network</h2>
+  <div class="network-diagram" id="networkDiagram">
+
+    <!-- Host label -->
+    <div class="host-label">Host Machine (Windows/Linux)</div>
+
+    <!-- Bridge network band -->
+    <div class="bridge-band">
+      <span class="bridge-label">Docker Bridge Network &nbsp;|&nbsp; <code>lab_net</code> &nbsp;10.0.0.0/24</span>
+    </div>
+
+    <!-- Nodes -->
+    <div class="nodes-row">
+      <div class="node-card attacker-card" id="attackerCard">
+        <div class="node-icon">💻</div>
+        <div class="node-name">Client Node</div>
+        <div class="node-ip">10.0.0.3</div>
+        <div class="node-tag">attacker_node</div>
+        <div class="node-caps">dante-client</div>
+        <div style="font-size:0.64rem;color:#8b5cf6;margin-top:4px">Runs: socksify python DemoExptClient.py</div>
+        <div class="node-indicator" id="attackerIndicator"></div>
+      </div>
+
+      <!-- Packet animation lane -->
+      <div class="packet-lane" id="packetLane">
+        <div class="lane-line"></div>
+        <div class="packets-container" id="packetsContainer"></div>
+        <div class="lane-label" id="laneLabel">Isolated Docker Bridge</div>
+      </div>
+
+      <div class="node-card victim-card" id="victimCard">
+        <div class="node-icon">🖥️</div>
+        <div class="node-name">Proxy &amp; Server Node</div>
+        <div class="node-ip">10.0.0.8</div>
+        <div class="node-tag">victim_node</div>
+        <div class="node-caps">SOCKS Proxy: 1080 | Server: 9000</div>
+        <div style="font-size:0.64rem;color:#06b6d4;margin-top:4px">Runs: danted -D &amp; DemoExptServer.py</div>
+        <div class="node-indicator" id="victimIndicator"></div>
+      </div>
+    </div>
+
+    <!-- Stats strip -->
+    <div class="stats-strip" id="statsStrip">
+      <div class="stat-box">
+        <span class="stat-label">Packets Sent</span>
+        <span class="stat-value" id="statPackets">0</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Phase</span>
+        <span class="stat-value" id="statPhase">Idle</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Proxy Status</span>
+        <span class="stat-value" id="statProxy">Offline</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Server Status</span>
+        <span class="stat-value" id="statServer">Offline</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Phase Legend -->
+  <div style="display:flex;gap:1.5rem;justify-content:center;flex-wrap:wrap;margin:0.75rem 0;font-family:'Outfit',sans-serif;font-size:0.72rem;color:#64748b;">
+    <span>🔵 <b style="color:#06b6d4">Cyan dot</b> = ICMP / Setup Traffic</span>
+    <span>🟣 <b style="color:#8b5cf6">Purple dot</b> = SOCKS5 Handshake</span>
+    <span>🟢 <b style="color:#22c55e">Green dot</b> = Proxified Application Data</span>
+    <span>💡 <b style="color:#f59e0b">Yellow popups</b> = Teaching explanations</span>
+  </div>
+</section>
+
+<!-- ──────────────────────────── TABS ──────────────────────────── -->
+<section class="lab-section">
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="setup" id="tabSetup">⚙️ Setup</button>
+    <button class="tab-btn" data-tab="recon" id="tabRecon">🔍 Recon (Ping)</button>
+    <button class="tab-btn" data-tab="attack" id="tabAttack">🔗 SOCKS Proxy &amp; App</button>
+    <button class="tab-btn" data-tab="capture" id="tabCapture">📡 Packet Capture</button>
+    <button class="tab-btn" data-tab="report" id="tabReport">📋 Report</button>
+  </div>
+
+  <!-- ── SETUP TAB ── -->
+  <div class="tab-content active" id="tab-setup">
+    <div style="background:rgba(6,182,212,0.07);border:1px solid rgba(6,182,212,0.2);border-radius:10px;padding:0.75rem 1.2rem;margin-bottom:1.2rem;font-family:'Outfit',sans-serif;font-size:0.8rem;color:#94a3b8;display:flex;align-items:center;gap:0.75rem;">
+      <span style="font-size:1.2rem">🎓</span>
+      <div><b style="color:#06b6d4">Teaching Mode Active:</b> Click each ▶ Run button in order to build the Docker network and install Dante SOCKS proxy. Watch the popup explanations!</div>
+    </div>
+    <div class="two-col">
+      <div class="panel">
+        <h3 class="panel-title">🐳 Docker Environment Setup</h3>
+        <p class="panel-desc">Execute these commands to build the isolated lab network.</p>
+        <div class="cmd-list" id="setupCmdList">
+          <div class="cmd-item" data-cmd="create_network">
+            <div class="cmd-num">01</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Create Bridge Network</div>
+              <code class="cmd-code">docker network create --subnet=10.0.0.0/24 lab_net</code>
+            </div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="launch_victim">
+            <div class="cmd-num">02</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Launch Proxy/Server Node (Victim)</div>
+              <code class="cmd-code">docker run --name victim_node --network lab_net --ip 10.0.0.8 ubuntu:latest bash</code>
+            </div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="install_victim">
+            <div class="cmd-num">03</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Install Dante Server &amp; Python</div>
+              <code class="cmd-code">apt install -y dante-server python3 iputils-ping tcpdump</code>
+            </div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="launch_attacker">
+            <div class="cmd-num">04</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Launch Client Node (Attacker)</div>
+              <code class="cmd-code">docker run --name attacker_node --network lab_net --ip 10.0.0.3 ubuntu:latest bash</code>
+            </div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="install_attacker">
+            <div class="cmd-num">05</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Install Dante Client &amp; Python</div>
+              <code class="cmd-code">apt install -y dante-client python3 iputils-ping tcpdump</code>
+            </div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3 class="panel-title">🖥️ Terminal Output</h3>
+        <div class="terminal" id="setupTerminal">
+          <div class="term-header">
+            <span class="term-dot red"></span><span class="term-dot yellow"></span><span class="term-dot green"></span>
+            <span class="term-title">host:~#</span>
+          </div>
+          <div class="term-body" id="setupTerminalBody">
+            <div class="term-line" style="color:#64748b;font-style:italic"># Click ▶ Run on step 1 to begin.</div>
+            <div class="term-line prompt">root@host:~# <span class="cursor">█</span></div>
+          </div>
+        </div>
+        <div class="setup-progress">
+          <div class="progress-label">Setup Progress</div>
+          <div class="progress-bar-outer">
+            <div class="progress-bar-inner" id="setupProgress" style="width:0%"></div>
+          </div>
+          <div class="progress-pct" id="setupProgressPct">0 / 5 steps</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── RECON TAB ── -->
+  <div class="tab-content" id="tab-recon">
+    <div style="background:rgba(139,92,246,0.07);border:1px solid rgba(139,92,246,0.2);border-radius:10px;padding:0.75rem 1.2rem;margin-bottom:1.2rem;font-family:'Outfit',sans-serif;font-size:0.8rem;color:#94a3b8;display:flex;align-items:center;gap:0.75rem;">
+      <span style="font-size:1.2rem">🔍</span>
+      <div><b style="color:#8b5cf6">Phase 1 — Reconnaissance:</b> Verify basic IP connectivity between nodes before introducing the complexity of the SOCKS proxy.</div>
+    </div>
+    <div class="two-col">
+      <div class="panel">
+        <h3 class="panel-title">🔍 Check Connectivity (Ping)</h3>
+        <p class="panel-desc" style="margin-bottom:1.5rem;">Click below to send ICMP Echo Requests from the Client to the Proxy/Server node.</p>
+        <button class="action-btn scan-btn" id="btn-recon" onclick="runRecon()">
+          <span>📡 Ping Victim (10.0.0.8)</span>
+        </button>
+        <button class="action-btn reset-btn" onclick="resetRecon()">↺ Reset</button>
+      </div>
+
+      <div class="panel">
+        <h3 class="panel-title">🖥️ Client Terminal</h3>
+        <div class="terminal" id="reconTerminal">
+          <div class="term-header">
+            <span class="term-dot red"></span><span class="term-dot yellow"></span><span class="term-dot green"></span>
+            <span class="term-title">attacker_node:/root# ping</span>
+          </div>
+          <div class="term-body" id="reconTerminalBody">
+            <div class="term-line prompt">root@attacker_node:~# <span class="cursor">█</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SOCKS PROXY ATTACK / APP TAB ── -->
+  <div class="tab-content" id="tab-attack">
+    <div style="background:rgba(34,197,94,0.07);border:1px solid rgba(34,197,94,0.2);border-radius:10px;padding:0.75rem 1.2rem;margin-bottom:1.2rem;font-family:'Outfit',sans-serif;font-size:0.8rem;color:#94a3b8;display:flex;align-items:center;gap:0.75rem;">
+      <span style="font-size:1.2rem">🔗</span>
+      <div><b style="color:#22c55e">Phase 2 — Transparent SOCKS Proxying:</b> First, start the Dante proxy and the target app server on the victim. Then, run the client app via `socksify` so its traffic is routed through the proxy!</div>
+    </div>
+    
+    <div class="two-col">
+      <!-- Victim Panel -->
+      <div class="panel">
+        <h3 class="panel-title">⚙️ Victim (Proxy &amp; Server)</h3>
+        <p class="panel-desc">Runs `danted` (proxy) on port 1080 and `DemoExptServer.py` on port 9000.</p>
+        <button class="action-btn scan-btn" style="background:#06b6d4;color:#000" id="btn-start-server" onclick="runVictimServer()">
+          <span>▶ Start Proxy &amp; App Server</span>
+        </button>
+        <div class="terminal mt-4" style="min-height:180px;">
+          <div class="term-header">
+            <span class="term-dot red"></span><span class="term-dot yellow"></span><span class="term-dot green"></span>
+            <span class="term-title">victim_node:/#</span>
+          </div>
+          <div class="term-body" id="term-victim-attack">
+            <div class="term-line prompt">root@victim_node:~# <span class="cursor">█</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Attacker Panel -->
+      <div class="panel">
+        <h3 class="panel-title">💻 Client (Attacker)</h3>
+        <p class="panel-desc">Uses `socksify` (LD_PRELOAD) to force `DemoExptClient.py` through the proxy.</p>
+        <button class="action-btn scan-btn" style="background:#8b5cf6;color:#fff" id="btn-run-client" onclick="runAttackerClient()" disabled>
+          <span>🔗 Run Socksified Client</span>
+        </button>
+        <button class="action-btn reset-btn" onclick="resetAttack()">↺ Reset</button>
+        <div class="terminal mt-4" style="min-height:180px;">
+          <div class="term-header">
+            <span class="term-dot red"></span><span class="term-dot yellow"></span><span class="term-dot green"></span>
+            <span class="term-title">attacker_node:/#</span>
+          </div>
+          <div class="term-body" id="term-attacker-attack">
+            <div class="term-line prompt">root@attacker_node:~# <span class="cursor">█</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PACKET CAPTURE TAB ── -->
+  <div class="tab-content" id="tab-capture">
+    <div class="panel full-panel">
+      <h3 class="panel-title">📡 TCPDump Packet Capture Viewer</h3>
+      <div style="background:rgba(6,182,212,0.07);border:1px solid rgba(6,182,212,0.2);border-radius:10px;padding:0.75rem 1.2rem;margin-bottom:1.2rem;font-family:'Outfit',sans-serif;font-size:0.8rem;color:#94a3b8;display:flex;align-items:center;gap:0.75rem;">
+        <span style="font-size:1.2rem">📡</span>
+        <div><b style="color:#06b6d4">tcpdump</b> reveals that the client only talks to the SOCKS proxy (port 1080) directly. The target app server (port 9000) is accessed via the proxy tunnel!</div>
+      </div>
+      <div class="capture-controls">
+        <div class="form-group inline">
+          <label>Interface</label>
+          <select class="inp sel" disabled><option>eth0</option></select>
+        </div>
+        <button class="action-btn scan-btn" onclick="startCapture()">▶ Capture SOCKS Traffic</button>
+        <button class="action-btn reset-btn" onclick="resetCapture()">↺ Clear</button>
+      </div>
+      <div class="tcpdump-cmd">
+        <span>$</span> <code>tcpdump -i eth0 host 10.0.0.3</code>
+      </div>
+      <div class="capture-table-wrapper">
+        <table class="capture-table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Source</th>
+              <th>→</th>
+              <th>Destination</th>
+              <th>Protocol</th>
+              <th>Info</th>
+            </tr>
+          </thead>
+          <tbody id="captureTableBody">
+            <tr class="empty-row"><td colspan="6">No packets captured yet. Run the client on the previous tab first.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── REPORT TAB ── -->
+  <div class="tab-content" id="tab-report">
+    <div class="report-panel">
+      <h3 class="panel-title">📋 Lab Report – Experiment 19</h3>
+      <div class="report-grid">
+        <div class="report-card">
+          <div class="report-icon">🎯</div>
+          <h4>Objective</h4>
+          <p>Demonstrate Layer 5 SOCKS proxying by transparently routing a custom Python client-server app through Dante using `socksify`.</p>
+        </div>
+        <div class="report-card">
+          <div class="report-icon">🏗️</div>
+          <h4>Architecture</h4>
+          <p>Client and Proxy/Server communicate over a private Docker bridge network (`10.0.0.0/24`).</p>
+        </div>
+        <div class="report-card">
+          <div class="report-icon">⚙️</div>
+          <h4>Proxy Mechanism</h4>
+          <p>`socksify` intercepts system socket calls (like `connect()`) via `LD_PRELOAD` and redirects them to `danted`.</p>
+        </div>
+        <div class="report-card">
+          <div class="report-icon">✅</div>
+          <h4>Verification</h4>
+          <p>tcpdump confirms that the client only communicates with port 1080, fully encapsulating the port 9000 application data.</p>
+        </div>
+      </div>
+
+      <div class="report-section">
+        <h4>📊 Observation Table</h4>
+        <table class="obs-table">
+          <thead><tr><th>Phase</th><th>Action</th><th>Result</th></tr></thead>
+          <tbody>
+            <tr><td>Setup</td><td>Launch Docker Containers</td><td class="res-ok">lab_net (10.0.0.0/24) created successfully</td></tr>
+            <tr><td>Proxy</td><td>danted -D</td><td class="res-ok">Dante SOCKS server listening on port 1080</td></tr>
+            <tr><td>App</td><td>DemoExptServer.py</td><td class="res-ok">Python app listening on port 9000</td></tr>
+            <tr><td>Tunnel</td><td>socksify python client</td><td class="res-ok">Connected to server seamlessly via proxy tunnel</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <p>Experiment 19 · SOCKS Proxy Client-Server · Educational Simulation Only · <span id="footerTime"></span></p>
+  <p style="margin-top:0.35rem;font-size:0.75rem;opacity:0.6;">Simulation created by <strong>Himanshu Chaudhary</strong> · Avinash Kak Course</p>
+</footer>
+
+<script src="simulation.js"></script>
+</body>
+</html>
