@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Experiment 21 – Stack Buffer Overflow & Shellcode Injection</title>
+  <meta name="description" content="Interactive simulation of stack-based buffer overflow attacks, shellcode injection, and the famous Aleph One 'Smashing the Stack' paper from Avinash Kak's Purdue University Network Security course."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="style.css"/>
+  <style>
+    /* ── TEACHING POPUP OVERLAY ── */
+    #teachingOverlay {
+      display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0,0,0,0.55); z-index: 9999;
+      align-items: flex-start; justify-content: flex-end;
+      padding: 80px 2rem 0 0; pointer-events: none;
+    }
+    .teaching-popup {
+      pointer-events: auto; background: rgba(3, 7, 18, 0.97);
+      border: 1.5px solid #ef4444; border-radius: 14px;
+      padding: 1.2rem 1.4rem; max-width: 380px; width: 100%;
+      box-shadow: 0 8px 40px rgba(239,68,68,0.3); backdrop-filter: blur(20px);
+      font-family: 'Outfit', sans-serif; animation: fadeInPop 0.25s ease;
+    }
+    .popup-header { display: flex; align-items: center; gap: 0.5rem; font-size: 0.88rem; font-weight: 700; margin-bottom: 0.75rem; color: #ef4444; }
+    .popup-icon { font-size: 1.1rem; } .popup-title { flex: 1; }
+    .popup-close { background: none; border: none; color: #64748b; cursor: pointer; font-size: 0.85rem; padding: 2px 4px; border-radius: 4px; transition: color 0.2s; }
+    .popup-close:hover { color: #fff; }
+    .popup-body { font-size: 0.78rem; line-height: 1.75; color: #94a3b8; }
+    .popup-body code { background: rgba(255,255,255,0.07); border-radius: 4px; padding: 0 4px; color: #ef4444; font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; }
+    .popup-body b { color: #e2e8f0; }
+    #narrationBox {
+      display: flex; align-items: center; position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%);
+      background: rgba(3, 7, 18, 0.95); border: 1px solid #ef4444; border-radius: 10px;
+      padding: 0.65rem 1.2rem; max-width: 820px; width: calc(100% - 4rem);
+      font-family: 'Outfit', sans-serif; font-size: 0.8rem; color: #ef4444;
+      z-index: 1000; backdrop-filter: blur(20px); box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+      transition: border-color 0.4s, color 0.4s; pointer-events: none;
+      animation: narrationPulse 3s ease infinite;
+    }
+    @keyframes fadeInPop { from { opacity: 0; transform: translateY(-12px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes narrationPulse { 0%, 100% { box-shadow: 0 4px 20px rgba(0,0,0,0.5); } 50% { box-shadow: 0 4px 30px rgba(239,68,68,0.25); } }
+  </style>
+</head>
+<body>
+
+<!-- ── TEACHING OVERLAY ── -->
+<div id="teachingOverlay" onclick="if(event.target===this)closeTeachingPopup()"></div>
+
+<!-- ── NARRATION BOX ── -->
+<div id="narrationBox" style="display:none"></div>
+
+<!-- ── AUTHOR CREDIT BAR ── -->
+<div style="background:linear-gradient(90deg,rgba(239,68,68,0.15),rgba(139,92,246,0.15));border-bottom:1px solid rgba(239,68,68,0.25);padding:0.45rem 2rem;display:flex;align-items:center;gap:0.75rem;font-family:'Outfit',sans-serif;font-size:0.78rem;">
+  <span style="font-size:1rem;">💀</span>
+  <span style="color:#64748b;">Simulation created by</span>
+  <strong style="background:linear-gradient(90deg,#ef4444,#8b5cf6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-size:0.88rem;letter-spacing:0.02em;">Himanshu Chaudhary</strong>
+  <span style="color:#334155;margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:0.68rem;">Experiment 21 · Network Security Lab · Avinash Kak, Purdue University</span>
+</div>
+
+<!-- ── HEADER ── -->
+<header class="site-header">
+  <div class="header-glow"></div>
+  <div class="header-inner">
+    <div class="header-badge">EXP 21</div>
+    <div class="header-text">
+      <h1>Stack Buffer Overflow &amp; Shellcode Injection</h1>
+      <p>Smashing The Stack For Fun And Profit — Aleph One (1996) · Annotated by Avi Kak</p>
+    </div>
+    <div class="header-status" id="globalStatus">
+      <span class="status-dot idle"></span>
+      <span id="statusText">Ready</span>
+    </div>
+  </div>
+</header>
+
+<!-- ── NETWORK DIAGRAM ── -->
+<section class="network-diagram-section">
+  <h2 class="section-title">Lab Architecture — Process Memory &amp; Exploit Flow</h2>
+  <div class="network-diagram" id="networkDiagram">
+    <div class="host-label">Host Machine (Linux / Docker) — x86 Architecture</div>
+    <div class="bridge-band">
+      <span class="bridge-label">Stack Memory Region &nbsp;|&nbsp; <code>Low Address → … → High Address</code> &nbsp;| Grows Downward</span>
+    </div>
+    <div class="nodes-row">
+      <div class="node-card attacker-card" id="attackerCard">
+        <div class="node-icon">💀</div>
+        <div class="node-name">Exploit Process</div>
+        <div class="node-ip">exploit3.c</div>
+        <div class="node-tag">attacker_node</div>
+        <div class="node-caps">Shellcode + NOP sled</div>
+        <div style="font-size:0.64rem;color:#ef4444;margin-top:4px">Crafts malicious argv[1]</div>
+        <div class="node-indicator" id="attackerIndicator"></div>
+      </div>
+
+      <!-- Packet animation lane -->
+      <div class="packet-lane" id="packetLane">
+        <div class="lane-line"></div>
+        <div class="packets-container" id="packetsContainer"></div>
+        <div class="lane-label" id="laneLabel">Stack Overflow → Overwrite Return Address</div>
+      </div>
+
+      <div class="node-card victim-card" id="victimCard">
+        <div class="node-icon">🖥️</div>
+        <div class="node-name">Vulnerable Program</div>
+        <div class="node-ip">overflowexample.c</div>
+        <div class="node-tag">victim_node</div>
+        <div class="node-caps">buf[50] — strcpy() — no bounds</div>
+        <div style="font-size:0.64rem;color:#8b5cf6;margin-top:4px">Return address hijacked!</div>
+        <div class="node-indicator" id="victimIndicator"></div>
+      </div>
+    </div>
+
+    <!-- Stats strip -->
+    <div class="stats-strip" id="statsStrip">
+      <div class="stat-box">
+        <span class="stat-label">Bytes Written</span>
+        <span class="stat-value" id="statPackets">0</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Phase</span>
+        <span class="stat-value" id="statPhase">Idle</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Buffer Size</span>
+        <span class="stat-value" id="statProxy">50 bytes</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Ret Addr</span>
+        <span class="stat-value" id="statServer">Intact</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Phase Legend -->
+  <div style="display:flex;gap:1.5rem;justify-content:center;flex-wrap:wrap;margin:0.75rem 0;font-family:'Outfit',sans-serif;font-size:0.72rem;color:#64748b;">
+    <span>🔵 <b style="color:#06b6d4">Cyan dot</b> = Normal input</span>
+    <span>🔴 <b style="color:#ef4444">Red dot</b> = Overflow bytes overwriting stack</span>
+    <span>🟣 <b style="color:#8b5cf6">Purple dot</b> = Shellcode executing</span>
+    <span>💡 <b style="color:#f59e0b">Yellow popups</b> = Teaching explanations</span>
+  </div>
+</section>
+
+<!-- ── TABS ── -->
+<section class="lab-section">
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="setup" id="tabSetup">⚙️ Setup</button>
+    <button class="tab-btn" data-tab="recon" id="tabRecon">🔍 Stack Concepts</button>
+    <button class="tab-btn" data-tab="attack" id="tabAttack">💀 Buffer Overflow</button>
+    <button class="tab-btn" data-tab="capture" id="tabCapture">📡 GDB Analysis</button>
+    <button class="tab-btn" data-tab="report" id="tabReport">📋 Report</button>
+  </div>
+
+  <!-- ── SETUP TAB ── -->
+  <div class="tab-content active" id="tab-setup">
+    <div style="background:rgba(239,68,68,0.07);border:1px solid rgba(239,68,68,0.2);border-radius:10px;padding:0.75rem 1.2rem;margin-bottom:1.2rem;font-family:'Outfit',sans-serif;font-size:0.8rem;color:#94a3b8;display:flex;align-items:center;gap:0.75rem;">
+      <span style="font-size:1.2rem">🎓</span>
+      <div><b style="color:#ef4444">Teaching Mode Active:</b> Click each ▶ Run button in order to compile the vulnerable programs. Watch the popup explanations!</div>
+    </div>
+    <div class="two-col">
+      <div class="panel">
+        <h3 class="panel-title">🐳 Docker + GCC Setup</h3>
+        <p class="panel-desc">Compile all C programs with stack protections disabled for demonstration.</p>
+        <div class="cmd-list" id="setupCmdList">
+          <div class="cmd-item" data-cmd="create_network">
+            <div class="cmd-num">01</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Create Lab Network</div>
+              <code class="cmd-code">docker network create --subnet=10.0.0.0/24 lab_net</code>
+            </div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="launch_victim">
+            <div class="cmd-num">02</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Launch Lab Container</div>
+              <code class="cmd-code">docker run --name exploit_node --network lab_net --ip 10.0.0.3 ubuntu:latest bash</code>
+            </div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="install_tools">
+            <div class="cmd-num">03</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Install GCC (32-bit) + GDB</div>
+              <code class="cmd-code">apt install -y gcc gcc-multilib gdb</code>
+            </div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="copy_files">
+            <div class="cmd-num">04</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Copy C Source Files</div>
+              <code class="cmd-code">docker cp buffover.c buffover2.c buffover4.c exploit3.c overflowexample.c shellcodeasm3.c exploit_node:/root/</code>
+            </div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="compile">
+            <div class="cmd-num">05</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Compile with No Stack Protector</div>
+              <code class="cmd-code">gcc -fno-stack-protector -m32 -o overflowexample overflowexample.c && gcc -fno-stack-protector -m32 -o exploit3 exploit3.c</code>
+            </div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="disable_aslr">
+            <div class="cmd-num">06</div>
+            <div class="cmd-body">
+              <div class="cmd-label">Disable ASLR (for demo)</div>
+              <code class="cmd-code">echo 0 > /proc/sys/kernel/randomize_va_space</code>
+            </div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3 class="panel-title">🖥️ Terminal Output</h3>
+        <div class="terminal" id="setupTerminal">
+          <div class="term-header">
+            <span class="term-dot red"></span><span class="term-dot yellow"></span><span class="term-dot green"></span>
+            <span class="term-title">exploit_node:/root#</span>
+          </div>
+          <div class="term-body" id="setupTerminalBody">
+            <div class="term-line" style="color:#64748b;font-style:italic"># Click ▶ Run on step 1 to begin.</div>
+            <div class="term-line prompt">root@exploit_node:~# <span class="cursor">█</span></div>
+          </div>
+        </div>
+        <div class="setup-progress">
+          <div class="progress-label">Setup Progress</div>
+          <div class="progress-bar-outer">
+            <div class="progress-bar-inner" id="setupProgress" style="width:0%"></div>
+          </div>
+          <div class="progress-pct" id="setupProgressPct">0 / 6 steps</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── STACK CONCEPTS TAB ── -->
+  <div class="tab-content" id="tab-recon">
+    <div style="background:rgba(139,92,246,0.07);border:1px solid rgba(139,92,246,0.2);border-radius:10px;padding:0.75rem 1.2rem;margin-bottom:1.2rem;font-family:'Outfit',sans-serif;font-size:0.8rem;color:#94a3b8;display:flex;align-items:center;gap:0.75rem;">
+      <span style="font-size:1.2rem">🔍</span>
+      <div><b style="color:#8b5cf6">Phase 1 — Stack Frames:</b> Understand how function call stacks work and why buffer overflows are possible on x86 systems.</div>
+    </div>
+    <div class="two-col">
+      <div class="panel">
+        <h3 class="panel-title">📚 Stack Frame Visualizer</h3>
+        <p class="panel-desc">Click to animate a function call to <code style="color:#8b5cf6;font-family:'JetBrains Mono'">foo(arg)</code> and see how the stack frame is built.</p>
+        <button class="action-btn scan-btn" id="btn-recon" onclick="runRecon()">
+          <span>📡 Animate Stack Frame</span>
+        </button>
+        <button class="action-btn reset-btn" onclick="resetRecon()">↺ Reset</button>
+        <div style="margin-top:1rem;">
+          <div style="font-size:0.72rem;color:#64748b;margin-bottom:0.5rem;text-transform:uppercase;letter-spacing:0.05em;">Stack (grows downward)</div>
+          <div class="stack-vis" id="stackVis">
+            <div class="stack-row buf"><div class="stack-addr">0xbfff0010</div><div class="stack-label">buf[0..3] — char array</div></div>
+            <div class="stack-row buf"><div class="stack-addr">0xbfff0014</div><div class="stack-label">buf[4..7]</div></div>
+            <div class="stack-row buf"><div class="stack-addr">0xbfff0018</div><div class="stack-label">buf[48..50]</div></div>
+            <div class="stack-row saved"><div class="stack-addr">0xbfff001c</div><div class="stack-label">Saved %ebp (frame pointer)</div></div>
+            <div class="stack-row ret"><div class="stack-addr">0xbfff0020</div><div class="stack-label">Return Address → main()</div></div>
+            <div class="stack-row saved"><div class="stack-addr">0xbfff0024</div><div class="stack-label">arg: str pointer</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3 class="panel-title">🖥️ GDB Terminal</h3>
+        <div class="terminal" id="reconTerminal">
+          <div class="term-header">
+            <span class="term-dot red"></span><span class="term-dot yellow"></span><span class="term-dot green"></span>
+            <span class="term-title">gdb overflowexample</span>
+          </div>
+          <div class="term-body" id="reconTerminalBody">
+            <div class="term-line prompt">root@exploit_node:~# <span class="cursor">█</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── BUFFER OVERFLOW ATTACK TAB ── -->
+  <div class="tab-content" id="tab-attack">
+    <div style="background:rgba(239,68,68,0.07);border:1px solid rgba(239,68,68,0.2);border-radius:10px;padding:0.75rem 1.2rem;margin-bottom:1.2rem;font-family:'Outfit',sans-serif;font-size:0.8rem;color:#94a3b8;display:flex;align-items:center;gap:0.75rem;">
+      <span style="font-size:1.2rem">💀</span>
+      <div><b style="color:#ef4444">Phase 2 — Buffer Overflow + Shellcode:</b> First demonstrate simple overflow crashes, then inject shellcode via exploit3.c to spawn a shell on overflowexample.</div>
+    </div>
+
+    <div class="two-col">
+      <!-- Victim Panel -->
+      <div class="panel">
+        <h3 class="panel-title">🎯 Demo: Simple Buffer Overflow</h3>
+        <p class="panel-desc">Run <code style="color:#ef4444;font-family:'JetBrains Mono'">buffover4</code> with a string too long for buf[4]. Watch the return address get overwritten!</p>
+        <button class="action-btn overflow-btn" id="btn-overflow" onclick="runOverflow()">
+          <span>💀 Overflow buffover4</span>
+        </button>
+        <button class="action-btn reset-btn" onclick="resetAttack()">↺ Reset</button>
+        <div class="meter-wrap">
+          <div class="meter-label"><span>Buffer Fill</span><span id="meterPct">0%</span></div>
+          <div class="meter-outer"><div class="meter-inner overflow" id="overflowMeter" style="width:0%"></div></div>
+        </div>
+        <div class="meter-wrap" style="margin-top:0.5rem;">
+          <div class="meter-label"><span>Shellcode Execution</span><span id="shellPct">0%</span></div>
+          <div class="meter-outer"><div class="meter-inner shell" id="shellMeter" style="width:0%"></div></div>
+        </div>
+        <div class="terminal mt-4" style="min-height:180px;">
+          <div class="term-header">
+            <span class="term-dot red"></span><span class="term-dot yellow"></span><span class="term-dot green"></span>
+            <span class="term-title">victim: buffover4 / overflowexample</span>
+          </div>
+          <div class="term-body" id="term-victim-attack">
+            <div class="term-line prompt">root@exploit_node:~# <span class="cursor">█</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Attacker Panel -->
+      <div class="panel">
+        <h3 class="panel-title">💉 exploit3.c — Shellcode Injection</h3>
+        <p class="panel-desc">Run the Schaller exploit: NOP sled + /bin/sh shellcode injected into overflowexample's stack via argv.</p>
+        <button class="action-btn scan-btn" style="background:#8b5cf6;color:#fff" id="btn-shellcode" onclick="runShellcode()" disabled>
+          <span>🐚 Inject Shellcode</span>
+        </button>
+        <div class="terminal mt-4" style="min-height:180px;">
+          <div class="term-header">
+            <span class="term-dot red"></span><span class="term-dot yellow"></span><span class="term-dot green"></span>
+            <span class="term-title">exploit3: shellcode injection</span>
+          </div>
+          <div class="term-body" id="term-attacker-attack">
+            <div class="term-line prompt">root@exploit_node:~# <span class="cursor">█</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── GDB ANALYSIS TAB ── -->
+  <div class="tab-content" id="tab-capture">
+    <div class="panel full-panel">
+      <h3 class="panel-title">🔬 GDB Memory Analysis</h3>
+      <div style="background:rgba(239,68,68,0.07);border:1px solid rgba(239,68,68,0.2);border-radius:10px;padding:0.75rem 1.2rem;margin-bottom:1.2rem;font-family:'Outfit',sans-serif;font-size:0.8rem;color:#94a3b8;display:flex;align-items:center;gap:0.75rem;">
+        <span style="font-size:1.2rem">🔬</span>
+        <div><b style="color:#ef4444">GDB</b> reveals the stack layout before and after overflow. The saved return address at <code>ebp+4</code> is the critical target!</div>
+      </div>
+      <div class="capture-controls">
+        <button class="action-btn scan-btn" onclick="startCapture()">▶ Run GDB Session</button>
+        <button class="action-btn reset-btn" onclick="resetCapture()">↺ Clear</button>
+      </div>
+      <div class="tcpdump-cmd">
+        <span>$</span> <code>gdb -q overflowexample &nbsp;|&nbsp; run $(python3 -c "print('A'*80)")</code>
+      </div>
+      <div class="capture-table-wrapper">
+        <table class="capture-table">
+          <thead>
+            <tr>
+              <th>Address</th><th>Section</th><th>Before Overflow</th><th>After Overflow (80 'A's)</th><th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="captureTableBody">
+            <tr class="empty-row"><td colspan="5">Click ▶ Run GDB Session to analyze stack memory.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── REPORT TAB ── -->
+  <div class="tab-content" id="tab-report">
+    <div class="report-panel">
+      <h3 class="panel-title">📋 Lab Report – Experiment 21</h3>
+      <div class="report-grid">
+        <div class="report-card">
+          <div class="report-icon">🎯</div>
+          <h4>Objective</h4>
+          <p>Demonstrate stack-based buffer overflow attacks by overflowing char buffers to overwrite saved return addresses and redirect execution flow.</p>
+        </div>
+        <div class="report-card">
+          <div class="report-icon">📦</div>
+          <h4>Vulnerable Function</h4>
+          <p><code style="color:#ef4444;font-family:'JetBrains Mono'">strcpy(buf, str)</code> copies user input without bounds checking into a 50-byte buffer on the stack.</p>
+        </div>
+        <div class="report-card">
+          <div class="report-icon">💉</div>
+          <h4>Shellcode</h4>
+          <p>exploit3.c crafts an 80-byte payload: 20 NOP instructions + /bin//sh shellcode + repeated return address pointing into the NOP sled.</p>
+        </div>
+        <div class="report-card">
+          <div class="report-icon">🛡️</div>
+          <h4>Modern Mitigations</h4>
+          <p>Stack canaries, ASLR, NX/DEP bits, and SafeStack all prevent this attack. Flags: <code style="color:#22c55e;font-family:'JetBrains Mono'">-fstack-protector</code></p>
+        </div>
+      </div>
+
+      <div class="report-section">
+        <h4>📊 Observation Table</h4>
+        <table class="obs-table">
+          <thead><tr><th>#</th><th>Action</th><th>Tool / Command</th><th>Observed Result</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Compile with no stack protector</td><td>gcc -fno-stack-protector -m32</td><td class="res-ok">✓ Vulnerable binary created</td></tr>
+            <tr><td>2</td><td>Disable ASLR</td><td>echo 0 > /proc/sys/kernel/randomize_va_space</td><td class="res-ok">✓ Deterministic addresses for demo</td></tr>
+            <tr><td>3</td><td>Run buffover.c with long input</td><td>./buffover (type 20+ chars)</td><td class="res-warn">⚠ Stack smashed → Segfault</td></tr>
+            <tr><td>4</td><td>Run buffover4.c with AAAAAAAAAA...</td><td>./buffover4 AAAAAAAAAA...</td><td class="res-warn">⚠ bar() called without explicit call!</td></tr>
+            <tr><td>5</td><td>GDB: inspect stack before overflow</td><td>gdb: x/20xw $esp</td><td class="res-ok">✓ Return address intact at ebp+4</td></tr>
+            <tr><td>6</td><td>Run exploit3 with offset 100</td><td>./exploit3 100</td><td class="res-ok">✓ Shell spawned (/bin/sh)</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="report-section">
+        <h4>✅ Learning Outcomes</h4>
+        <ul class="outcomes-list">
+          <li>✓ Understand how the C runtime allocates stack frames on x86</li>
+          <li>✓ Know why <code style="color:#ef4444;font-family:'JetBrains Mono'">strcpy()</code>, <code style="color:#ef4444;font-family:'JetBrains Mono'">gets()</code>, <code style="color:#ef4444;font-family:'JetBrains Mono'">sprintf()</code> are unsafe</li>
+          <li>✓ Trace how overflow bytes corrupt saved %ebp and return address</li>
+          <li>✓ Understand shellcode: NOP sleds + execve(/bin/sh) via soft interrupt</li>
+          <li>✓ Explain the role of ASLR, stack canaries, and NX bits as countermeasures</li>
+          <li>✓ Compile 32-bit binaries and disable protections for educational analysis</li>
+          <li>✓ Use GDB to inspect memory layout and verify overflow effects</li>
+          <li>✓ Recognize real-world exploits descend from these foundational concepts</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <p>Experiment 21 · Stack Buffer Overflow &amp; Shellcode · Educational Simulation Only · <span id="footerTime"></span></p>
+  <p style="margin-top:0.35rem;font-size:0.75rem;opacity:0.6;">Simulation created by <strong>Himanshu Chaudhary</strong> · Avinash Kak Course · Aleph One "Smashing the Stack For Fun And Profit" (1996)</p>
+</footer>
+
+<script src="simulation.js"></script>
+</body>
+</html>
