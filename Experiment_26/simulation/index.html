@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Experiment 26 – MCMC Sampling &amp; Small-World Networks in Network Security</title>
+  <meta name="description" content="Interactive simulation of Metropolis-Hastings MCMC sampling and Watts-Strogatz small-world network analysis from Avinash Kak's Purdue University Network Security course."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="style.css"/>
+  <style>
+    #teachingOverlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.55); z-index: 9999; align-items: flex-start; justify-content: flex-end; padding: 80px 2rem 0 0; pointer-events: none; }
+    .teaching-popup { pointer-events: auto; background: rgba(3, 7, 18, 0.97); border: 1.5px solid #3b82f6; border-radius: 14px; padding: 1.2rem 1.4rem; max-width: 380px; width: 100%; box-shadow: 0 8px 40px rgba(59,130,246,0.3); backdrop-filter: blur(20px); font-family: 'Outfit', sans-serif; animation: fadeInPop 0.25s ease; }
+    .popup-header { display: flex; align-items: center; gap: 0.5rem; font-size: 0.88rem; font-weight: 700; margin-bottom: 0.75rem; color: #3b82f6; }
+    .popup-icon { font-size: 1.1rem; } .popup-title { flex: 1; }
+    .popup-close { background: none; border: none; color: #64748b; cursor: pointer; font-size: 0.85rem; padding: 2px 4px; border-radius: 4px; transition: color 0.2s; }
+    .popup-close:hover { color: #fff; }
+    .popup-body { font-size: 0.78rem; line-height: 1.75; color: #94a3b8; }
+    .popup-body code { background: rgba(255,255,255,0.07); border-radius: 4px; padding: 0 4px; color: #3b82f6; font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; }
+    .popup-body b { color: #e2e8f0; }
+    #narrationBox { display: flex; align-items: center; position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%); background: rgba(3, 7, 18, 0.95); border: 1px solid #3b82f6; border-radius: 10px; padding: 0.65rem 1.2rem; max-width: 820px; width: calc(100% - 4rem); font-family: 'Outfit', sans-serif; font-size: 0.8rem; color: #3b82f6; z-index: 1000; backdrop-filter: blur(20px); box-shadow: 0 4px 20px rgba(0,0,0,0.5); pointer-events: none; animation: narrationPulse 3s ease infinite; }
+    @keyframes fadeInPop { from { opacity: 0; transform: translateY(-12px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes narrationPulse { 0%, 100% { box-shadow: 0 4px 20px rgba(0,0,0,0.5); } 50% { box-shadow: 0 4px 30px rgba(59,130,246,0.25); } }
+  </style>
+</head>
+<body>
+
+<div id="teachingOverlay" onclick="if(event.target===this)closeTeachingPopup()"></div>
+<div id="narrationBox" style="display:none"></div>
+
+<div style="background:linear-gradient(90deg,rgba(59,130,246,0.15),rgba(139,92,246,0.15));border-bottom:1px solid rgba(59,130,246,0.25);padding:0.45rem 2rem;display:flex;align-items:center;gap:0.75rem;font-family:'Outfit',sans-serif;font-size:0.78rem;">
+  <span style="font-size:1rem;">📊</span>
+  <span style="color:#64748b;">Simulation created by</span>
+  <strong style="background:linear-gradient(90deg,#3b82f6,#8b5cf6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-size:0.88rem;letter-spacing:0.02em;">Himanshu Chaudhary</strong>
+  <span style="color:#334155;margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:0.68rem;">Experiment 26 · Network Security Lab · Avinash Kak, Purdue University</span>
+</div>
+
+<header class="site-header">
+  <div class="header-glow"></div>
+  <div class="header-inner">
+    <div class="header-badge">EXP 26</div>
+    <div class="header-text">
+      <h1>MCMC Sampling &amp; Small-World Networks</h1>
+      <p>Metropolis-Hastings Algorithm · Watts-Strogatz Small World · Network Topology for Security</p>
+    </div>
+    <div class="header-status" id="globalStatus">
+      <span class="status-dot idle"></span>
+      <span id="statusText">Ready</span>
+    </div>
+  </div>
+</header>
+
+<section class="network-diagram-section">
+  <h2 class="section-title">Lab Architecture — MCMC Sampler &amp; Network Graph Engine</h2>
+  <div class="network-diagram" id="networkDiagram">
+    <div class="host-label">Host Machine — Perl Simulation Engine (No Docker Required)</div>
+    <div class="bridge-band">
+      <span class="bridge-label">Markov Chain &nbsp;|&nbsp; <code>State → Proposal → Accept/Reject → Next State</code> &nbsp;| Converges to Target Distribution</span>
+    </div>
+    <div class="nodes-row">
+      <div class="node-card attacker-card" id="attackerCard">
+        <div class="node-icon">📊</div>
+        <div class="node-name">MCMC Sampler</div>
+        <div class="node-ip">Metropolis-Hastings</div>
+        <div class="node-tag">Metropolis_Hastings.pl</div>
+        <div class="node-caps">N(0,σ²) Proposal Density</div>
+        <div style="font-size:0.64rem;color:#3b82f6;margin-top:4px">500 samples → histogram</div>
+        <div class="node-indicator" id="attackerIndicator"></div>
+      </div>
+
+      <div class="packet-lane" id="packetLane">
+        <div class="lane-line"></div>
+        <div class="packets-container" id="packetsContainer"></div>
+        <div class="lane-label" id="laneLabel">MCMC Chain → Small-World Graph</div>
+      </div>
+
+      <div class="node-card victim-card" id="victimCard">
+        <div class="node-icon">🌐</div>
+        <div class="node-name">Small-World Network</div>
+        <div class="node-ip">Watts-Strogatz</div>
+        <div class="node-tag">small_world.pl</div>
+        <div class="node-caps">N=20 nodes, K=4, p=0.08</div>
+        <div style="font-size:0.64rem;color:#8b5cf6;margin-top:4px">Floyd-Warshall shortest paths</div>
+        <div class="node-indicator" id="victimIndicator"></div>
+      </div>
+    </div>
+
+    <div class="stats-strip" id="statsStrip">
+      <div class="stat-box"><span class="stat-label">MCMC Samples</span><span class="stat-value" id="statPackets">0</span></div>
+      <div class="stat-box"><span class="stat-label">Phase</span><span class="stat-value" id="statPhase">Idle</span></div>
+      <div class="stat-box"><span class="stat-label">Graph Diameter</span><span class="stat-value" id="statProxy">N/A</span></div>
+      <div class="stat-box"><span class="stat-label">Cluster Coeff</span><span class="stat-value" id="statServer">N/A</span></div>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:1.5rem;justify-content:center;flex-wrap:wrap;margin:0.75rem 0;font-family:'Outfit',sans-serif;font-size:0.72rem;color:#64748b;">
+    <span>🔵 <b style="color:#3b82f6">Blue dot</b> = MCMC sample step</span>
+    <span>🟣 <b style="color:#8b5cf6">Purple dot</b> = Accepted sample</span>
+    <span>🔵 <b style="color:#06b6d4">Cyan dot</b> = Graph edge rewire</span>
+    <span>💡 <b style="color:#f59e0b">Yellow popups</b> = Teaching explanations</span>
+  </div>
+</section>
+
+<section class="lab-section">
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="setup" id="tabSetup">⚙️ Setup</button>
+    <button class="tab-btn" data-tab="recon" id="tabRecon">📊 MCMC Sampling</button>
+    <button class="tab-btn" data-tab="attack" id="tabAttack">🌐 Small-World Network</button>
+    <button class="tab-btn" data-tab="capture" id="tabCapture">📡 Results Analysis</button>
+    <button class="tab-btn" data-tab="report" id="tabReport">📋 Report</button>
+  </div>
+
+  <!-- SETUP TAB -->
+  <div class="tab-content active" id="tab-setup">
+    <div style="background:rgba(59,130,246,0.07);border:1px solid rgba(59,130,246,0.2);border-radius:10px;padding:0.75rem 1.2rem;margin-bottom:1.2rem;font-family:'Outfit',sans-serif;font-size:0.8rem;color:#94a3b8;display:flex;align-items:center;gap:0.75rem;">
+      <span style="font-size:1.2rem">🎓</span>
+      <div><b style="color:#3b82f6">Teaching Mode Active:</b> Click each ▶ Run button to set up the Perl environment for MCMC and small-world simulation.</div>
+    </div>
+    <div class="two-col">
+      <div class="panel">
+        <h3 class="panel-title">🔧 Perl Environment Setup</h3>
+        <p class="panel-desc">Install Perl + required CPAN modules for statistical simulation.</p>
+        <div class="cmd-list" id="setupCmdList">
+          <div class="cmd-item" data-cmd="install_perl">
+            <div class="cmd-num">01</div>
+            <div class="cmd-body"><div class="cmd-label">Install Perl + CPAN</div><code class="cmd-code">apt install -y perl cpanminus libgd-perl</code></div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="install_math">
+            <div class="cmd-num">02</div>
+            <div class="cmd-body"><div class="cmd-label">Install Math::Random + Math::Big</div><code class="cmd-code">cpanm Math::Random Math::Big Algorithm::MinMax GD::Graph</code></div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="copy_scripts">
+            <div class="cmd-num">03</div>
+            <div class="cmd-body"><div class="cmd-label">Copy Perl Scripts</div><code class="cmd-code">cp Metropolis_Hastings.pl small_world.pl /root/</code></div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="test_mcmc">
+            <div class="cmd-num">04</div>
+            <div class="cmd-body"><div class="cmd-label">Test MCMC Script</div><code class="cmd-code">perl -c Metropolis_Hastings.pl</code></div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="test_sw">
+            <div class="cmd-num">05</div>
+            <div class="cmd-body"><div class="cmd-label">Test Small World Script</div><code class="cmd-code">perl -c small_world.pl</code></div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <h3 class="panel-title">🖥️ Terminal Output</h3>
+        <div class="terminal" id="setupTerminal">
+          <div class="term-header"><span class="term-dot red"></span><span class="term-dot yellow"></span><span class="term-dot green"></span><span class="term-title">host:/root#</span></div>
+          <div class="term-body" id="setupTerminalBody">
+            <div class="term-line" style="color:#64748b;font-style:italic"># Click ▶ Run on step 1 to begin.</div>
+            <div class="term-line prompt">root@host:~# <span class="cursor">█</span></div>
+          </div>
+        </div>
+        <div class="setup-progress">
+          <div class="progress-label">Setup Progress</div>
+          <div class="progress-bar-outer"><div class="progress-bar-inner" id="setupProgress" style="width:0%"></div></div>
+          <div class="progress-pct" id="setupProgressPct">0 / 5 steps</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MCMC TAB -->
+  <div class="tab-content" id="tab-recon">
+    <div style="background:rgba(59,130,246,0.07);border:1px solid rgba(59,130,246,0.2);border-radius:10px;padding:0.75rem 1.2rem;margin-bottom:1.2rem;font-family:'Outfit',sans-serif;font-size:0.8rem;color:#94a3b8;display:flex;align-items:center;gap:0.75rem;">
+      <span style="font-size:1.2rem">📊</span>
+      <div><b style="color:#3b82f6">Metropolis-Hastings MCMC:</b> Generates 500 samples from a bimodal density using a Normal proposal distribution. Watch the Markov chain converge!</div>
+    </div>
+    <div class="two-col">
+      <div class="panel">
+        <h3 class="panel-title">📈 MCMC Histogram</h3>
+        <p class="panel-desc">Target density: <code style="color:#3b82f6;font-family:'JetBrains Mono'">0.3·e^(-0.2x²) + 0.7·e^(-0.2(x-10)²)</code> (bimodal mixture of two Gaussians).</p>
+        <button class="action-btn mcmc-btn" id="btn-recon" onclick="runRecon()">
+          <span>▶ Run MCMC (500 samples)</span>
+        </button>
+        <button class="action-btn reset-btn" onclick="resetRecon()">↺ Reset</button>
+        <div class="histogram" id="histogram">
+          <div style="display:flex;align-items:center;justify-content:center;width:100%;color:#334155;font-size:0.7rem;">Click ▶ Run MCMC to generate histogram</div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-family:'JetBrains Mono',monospace;font-size:0.6rem;color:#475569;margin-top:4px;">
+          <span>-10</span><span>0</span><span>+10</span><span>+20</span>
+        </div>
+      </div>
+      <div class="panel">
+        <h3 class="panel-title">🖥️ MCMC Terminal</h3>
+        <div class="terminal" id="reconTerminal">
+          <div class="term-header"><span class="term-dot red"></span><span class="term-dot yellow"></span><span class="term-dot green"></span><span class="term-title">host:/root# perl Metropolis_Hastings.pl</span></div>
+          <div class="term-body" id="reconTerminalBody">
+            <div class="term-line prompt">root@host:~# <span class="cursor">█</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SMALL WORLD TAB -->
+  <div class="tab-content" id="tab-attack">
+    <div style="background:rgba(139,92,246,0.07);border:1px solid rgba(139,92,246,0.2);border-radius:10px;padding:0.75rem 1.2rem;margin-bottom:1.2rem;font-family:'Outfit',sans-serif;font-size:0.8rem;color:#94a3b8;display:flex;align-items:center;gap:0.75rem;">
+      <span style="font-size:1.2rem">🌐</span>
+      <div><b style="color:#8b5cf6">Watts-Strogatz Small-World:</b> Builds a ring lattice with N=20 nodes, then rewires edges with probability p=0.08. Floyd-Warshall computes all-pairs shortest paths.</div>
+    </div>
+    <div class="two-col">
+      <div class="panel">
+        <h3 class="panel-title">🌐 Network Graph Visualizer</h3>
+        <p class="panel-desc">Click to build and rewire the Watts-Strogatz small-world graph. Watch edges rewire with probability p!</p>
+        <button class="action-btn mcmc-btn" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);box-shadow:0 0 20px rgba(139,92,246,0.3);" id="btn-start-server" onclick="runVictimServer()">
+          <span>▶ Build Small-World Graph</span>
+        </button>
+        <button class="action-btn reset-btn" onclick="resetAttack()">↺ Reset</button>
+        <canvas id="graphCanvas" width="380" height="320" style="margin-top:0.75rem;"></canvas>
+      </div>
+      <div class="panel">
+        <h3 class="panel-title">🖥️ Graph Terminal</h3>
+        <div class="terminal" style="min-height:300px;">
+          <div class="term-header"><span class="term-dot red"></span><span class="term-dot yellow"></span><span class="term-dot green"></span><span class="term-title">host:/root# perl small_world.pl out.dot</span></div>
+          <div class="term-body" id="term-attacker-attack">
+            <div class="term-line prompt">root@host:~# <span class="cursor">█</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RESULTS TAB -->
+  <div class="tab-content" id="tab-capture">
+    <div class="panel full-panel">
+      <h3 class="panel-title">📐 Graph Theory Results</h3>
+      <div style="background:rgba(59,130,246,0.07);border:1px solid rgba(59,130,246,0.2);border-radius:10px;padding:0.75rem 1.2rem;margin-bottom:1.2rem;font-family:'Outfit',sans-serif;font-size:0.8rem;color:#94a3b8;display:flex;align-items:center;gap:0.75rem;">
+        <span style="font-size:1.2rem">📐</span>
+        <div><b style="color:#3b82f6">L(p)/L(0)</b> measures average path length (lower is better for communication). <b style="color:#8b5cf6">C(p)/C(0)</b> measures clustering (higher means more local structure).</div>
+      </div>
+      <div class="capture-controls">
+        <button class="action-btn mcmc-btn" onclick="startCapture()">▶ Compute p-curve Results</button>
+        <button class="action-btn reset-btn" onclick="resetCapture()">↺ Clear</button>
+      </div>
+      <div class="tcpdump-cmd"><span>$</span> <code>perl small_world.pl | grep "For p="</code></div>
+      <div class="capture-table-wrapper">
+        <table class="capture-table">
+          <thead><tr><th>p (rewire prob)</th><th>L(p)/L(0) — Path Length Ratio</th><th>C(p)/C(0) — Clustering Ratio</th><th>Network Type</th></tr></thead>
+          <tbody id="captureTableBody"><tr class="empty-row"><td colspan="4">Click ▶ Compute to see results across p values.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- REPORT TAB -->
+  <div class="tab-content" id="tab-report">
+    <div class="report-panel">
+      <h3 class="panel-title">📋 Lab Report – Experiment 26</h3>
+      <div class="report-grid">
+        <div class="report-card"><div class="report-icon">📊</div><h4>Metropolis-Hastings</h4><p>Generates MCMC samples from a bimodal target density. Uses Normal proposal q(y|x) = N(x, σ²). Acceptance ratio α = min(1, π(y)q(x|y) / π(x)q(y|x)).</p></div>
+        <div class="report-card"><div class="report-icon">🌐</div><h4>Watts-Strogatz Model</h4><p>Starts with N=20 node ring lattice, K=4 neighbors. Rewires each edge with probability p. Creates "small-world" property: short paths + high clustering.</p></div>
+        <div class="report-card"><div class="report-icon">📐</div><h4>Floyd-Warshall</h4><p>O(N³) algorithm computes all-pairs shortest distances. Used to compute graph diameter and validate small-world phenomena across different p values.</p></div>
+        <div class="report-card"><div class="report-icon">🛡️</div><h4>Security Relevance</h4><p>Small-world topology describes the Internet, botnets, and social networks. Understanding it helps model how malware propagates and how to design resilient systems.</p></div>
+      </div>
+      <div class="report-section">
+        <h4>📊 Observation Table</h4>
+        <table class="obs-table">
+          <thead><tr><th>#</th><th>Action</th><th>Tool / Script</th><th>Observed Result</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Run MCMC with 500 samples</td><td>perl Metropolis_Hastings.pl</td><td class="res-ok">✓ Histogram converges to bimodal target density</td></tr>
+            <tr><td>2</td><td>Inspect burn-in period (first 10%)</td><td>MCMC chain steps 0-50</td><td class="res-warn">⚠ Initial samples biased — discard burn-in</td></tr>
+            <tr><td>3</td><td>Build ring lattice (p=0)</td><td>small_world.pl, p=0.0001</td><td class="res-ok">✓ High L(p)/L(0)=1.00, High C(p)/C(0)=1.00</td></tr>
+            <tr><td>4</td><td>Rewire with p=0.01</td><td>small_world.pl, p=0.01</td><td class="res-ok">✓ L drops significantly, C stays high → small world!</td></tr>
+            <tr><td>5</td><td>Full random graph (p=1.0)</td><td>small_world.pl, p=1.0</td><td class="res-warn">⚠ Both L and C low — loses local structure</td></tr>
+            <tr><td>6</td><td>Compute cluster coefficient</td><td>clustering_coefficient()</td><td class="res-ok">✓ Average 0.67 for ring lattice</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="report-section">
+        <h4>✅ Learning Outcomes</h4>
+        <ul class="outcomes-list">
+          <li>✓ Understand Markov Chain Monte Carlo (MCMC) sampling from complex densities</li>
+          <li>✓ Implement Metropolis-Hastings: proposal, acceptance ratio, state update</li>
+          <li>✓ Explain Watts-Strogatz small-world phenomenon (short paths + high clustering)</li>
+          <li>✓ Apply Floyd-Warshall for all-pairs shortest paths in O(N³)</li>
+          <li>✓ Connect small-world topology to Internet/botnet propagation dynamics</li>
+          <li>✓ Understand why targeted attacks on hub nodes are so effective</li>
+          <li>✓ Interpret L(p)/L(0) and C(p)/C(0) curves across rewiring probability p</li>
+          <li>✓ Recognize Perl CPAN ecosystem for mathematical and graph computation</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <p>Experiment 26 · MCMC Sampling &amp; Small-World Networks · Educational Simulation Only · <span id="footerTime"></span></p>
+  <p style="margin-top:0.35rem;font-size:0.75rem;opacity:0.6;">Simulation created by <strong>Himanshu Chaudhary</strong> · Avinash Kak Course</p>
+</footer>
+
+<script src="simulation.js"></script>
+</body>
+</html>
