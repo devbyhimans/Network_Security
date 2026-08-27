@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Experiment 27 – Slow HTTP DoS, SQL Injection &amp; PHP File Upload Exploit</title>
+  <meta name="description" content="Interactive simulation of Slowloris-style Slow HTTP DoS, SQL injection, and PHP file upload exploit from Avinash Kak's Purdue University Network Security course."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="style.css"/>
+  <style>
+    #teachingOverlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.55); z-index: 9999; align-items: flex-start; justify-content: flex-end; padding: 80px 2rem 0 0; pointer-events: none; }
+    .teaching-popup { pointer-events: auto; background: rgba(3, 7, 18, 0.97); border: 1.5px solid #f97316; border-radius: 14px; padding: 1.2rem 1.4rem; max-width: 380px; width: 100%; box-shadow: 0 8px 40px rgba(249,115,22,0.3); backdrop-filter: blur(20px); font-family: 'Outfit', sans-serif; animation: fadeInPop 0.25s ease; }
+    .popup-header { display: flex; align-items: center; gap: 0.5rem; font-size: 0.88rem; font-weight: 700; margin-bottom: 0.75rem; color: #f97316; }
+    .popup-icon { font-size: 1.1rem; } .popup-title { flex: 1; }
+    .popup-close { background: none; border: none; color: #64748b; cursor: pointer; font-size: 0.85rem; padding: 2px 4px; border-radius: 4px; transition: color 0.2s; }
+    .popup-close:hover { color: #fff; }
+    .popup-body { font-size: 0.78rem; line-height: 1.75; color: #94a3b8; }
+    .popup-body code { background: rgba(255,255,255,0.07); border-radius: 4px; padding: 0 4px; color: #f97316; font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; }
+    .popup-body b { color: #e2e8f0; }
+    #narrationBox { display: flex; align-items: center; position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%); background: rgba(3, 7, 18, 0.95); border: 1px solid #f97316; border-radius: 10px; padding: 0.65rem 1.2rem; max-width: 820px; width: calc(100% - 4rem); font-family: 'Outfit', sans-serif; font-size: 0.8rem; color: #f97316; z-index: 1000; backdrop-filter: blur(20px); box-shadow: 0 4px 20px rgba(0,0,0,0.5); pointer-events: none; animation: narrationPulse 3s ease infinite; }
+    @keyframes fadeInPop { from { opacity: 0; transform: translateY(-12px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes narrationPulse { 0%, 100% { box-shadow: 0 4px 20px rgba(0,0,0,0.5); } 50% { box-shadow: 0 4px 30px rgba(249,115,22,0.25); } }
+  </style>
+</head>
+<body>
+
+<div id="teachingOverlay" onclick="if(event.target===this)closeTeachingPopup()"></div>
+<div id="narrationBox" style="display:none"></div>
+
+<div style="background:linear-gradient(90deg,rgba(249,115,22,0.15),rgba(139,92,246,0.15));border-bottom:1px solid rgba(249,115,22,0.25);padding:0.45rem 2rem;display:flex;align-items:center;gap:0.75rem;font-family:'Outfit',sans-serif;font-size:0.78rem;">
+  <span style="font-size:1rem;">🔥</span>
+  <span style="color:#64748b;">Simulation created by</span>
+  <strong style="background:linear-gradient(90deg,#f97316,#8b5cf6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-size:0.88rem;letter-spacing:0.02em;">Himanshu Chaudhary</strong>
+  <span style="color:#334155;margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:0.68rem;">Experiment 27 · Network Security Lab · Avinash Kak, Purdue University</span>
+</div>
+
+<header class="site-header">
+  <div class="header-glow"></div>
+  <div class="header-inner">
+    <div class="header-badge">EXP 27</div>
+    <div class="header-text">
+      <h1>Slow HTTP DoS · SQL Injection · PHP File Upload Exploit</h1>
+      <p>Slowloris-Style Attack · SQL Injection via PDO · Malicious PHP Webshell via Upload</p>
+    </div>
+    <div class="header-status" id="globalStatus">
+      <span class="status-dot idle"></span>
+      <span id="statusText">Ready</span>
+    </div>
+  </div>
+</header>
+
+<section class="network-diagram-section">
+  <h2 class="section-title">Lab Architecture — Docker Bridge Network (HTTP Attacks)</h2>
+  <div class="network-diagram" id="networkDiagram">
+    <div class="host-label">Host Machine (Windows/Linux) — Docker Bridge Network</div>
+    <div class="bridge-band">
+      <span class="bridge-label">HTTP Attack Surface &nbsp;|&nbsp; <code>lab_net 10.0.0.0/24</code> &nbsp;| Apache2 · PHP · MySQL on victim_node</span>
+    </div>
+    <div class="nodes-row">
+      <div class="node-card attacker-card" id="attackerCard">
+        <div class="node-icon">💀</div>
+        <div class="node-name">Attacker Node</div>
+        <div class="node-ip">10.0.0.3</div>
+        <div class="node-tag">attacker_node</div>
+        <div class="node-caps">TestHTTPServerWithNoCRLF.py</div>
+        <div style="font-size:0.64rem;color:#f97316;margin-top:4px">Sends incomplete HTTP requests</div>
+        <div class="node-indicator" id="attackerIndicator"></div>
+      </div>
+
+      <div class="packet-lane" id="packetLane">
+        <div class="lane-line"></div>
+        <div class="packets-container" id="packetsContainer"></div>
+        <div class="lane-label" id="laneLabel">Slow HTTP / SQL / PHP — Port 80</div>
+      </div>
+
+      <div class="node-card victim-card" id="victimCard">
+        <div class="node-icon">🌐</div>
+        <div class="node-name">Victim Web Server</div>
+        <div class="node-ip">10.0.0.8</div>
+        <div class="node-tag">victim_node</div>
+        <div class="node-caps">Apache2 + PHP + MySQL</div>
+        <div style="font-size:0.64rem;color:#8b5cf6;margin-top:4px">Serves RetrieveFromMySQL.php</div>
+        <div class="node-indicator" id="victimIndicator"></div>
+      </div>
+    </div>
+
+    <div class="stats-strip" id="statsStrip">
+      <div class="stat-box"><span class="stat-label">HTTP Requests</span><span class="stat-value" id="statPackets">0</span></div>
+      <div class="stat-box"><span class="stat-label">Phase</span><span class="stat-value" id="statPhase">Idle</span></div>
+      <div class="stat-box"><span class="stat-label">Connections</span><span class="stat-value" id="statProxy">0/100</span></div>
+      <div class="stat-box"><span class="stat-label">Server Status</span><span class="stat-value" id="statServer">Online</span></div>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:1.5rem;justify-content:center;flex-wrap:wrap;margin:0.75rem 0;font-family:'Outfit',sans-serif;font-size:0.72rem;color:#64748b;">
+    <span>🟠 <b style="color:#f97316">Orange dot</b> = Incomplete HTTP request (Slowloris)</span>
+    <span>🔴 <b style="color:#ef4444">Red dot</b> = SQL injection payload</span>
+    <span>🟣 <b style="color:#8b5cf6">Purple dot</b> = PHP webshell upload</span>
+    <span>💡 <b style="color:#f59e0b">Yellow popups</b> = Teaching explanations</span>
+  </div>
+</section>
+
+<section class="lab-section">
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="setup" id="tabSetup">⚙️ Setup</button>
+    <button class="tab-btn" data-tab="recon" id="tabRecon">🔍 Slow HTTP DoS</button>
+    <button class="tab-btn" data-tab="attack" id="tabAttack">💉 SQL Injection</button>
+    <button class="tab-btn" data-tab="capture" id="tabCapture">📡 Packet Capture</button>
+    <button class="tab-btn" data-tab="report" id="tabReport">📋 Report</button>
+  </div>
+
+  <!-- SETUP TAB -->
+  <div class="tab-content active" id="tab-setup">
+    <div style="background:rgba(249,115,22,0.07);border:1px solid rgba(249,115,22,0.2);border-radius:10px;padding:0.75rem 1.2rem;margin-bottom:1.2rem;font-family:'Outfit',sans-serif;font-size:0.8rem;color:#94a3b8;display:flex;align-items:center;gap:0.75rem;">
+      <span style="font-size:1.2rem">🎓</span>
+      <div><b style="color:#f97316">Teaching Mode Active:</b> Click each ▶ Run button to set up Apache2, PHP, and MySQL on the victim — then launch the Slow HTTP DoS and SQL injection attacks!</div>
+    </div>
+    <div class="two-col">
+      <div class="panel">
+        <h3 class="panel-title">🐳 Docker Web Server Setup</h3>
+        <p class="panel-desc">Build the isolated lab with Apache2+PHP on victim and Python attacker.</p>
+        <div class="cmd-list" id="setupCmdList">
+          <div class="cmd-item" data-cmd="create_network">
+            <div class="cmd-num">01</div>
+            <div class="cmd-body"><div class="cmd-label">Create Bridge Network</div><code class="cmd-code">docker network create --subnet=10.0.0.0/24 lab_net</code></div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="launch_victim">
+            <div class="cmd-num">02</div>
+            <div class="cmd-body"><div class="cmd-label">Launch Victim Web Server</div><code class="cmd-code">docker run --name victim_node --network lab_net --ip 10.0.0.8 ubuntu:latest bash</code></div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="install_apache">
+            <div class="cmd-num">03</div>
+            <div class="cmd-body"><div class="cmd-label">Install Apache2 + PHP + MySQL</div><code class="cmd-code">apt install -y apache2 php libapache2-mod-php php-mysql mysql-server</code></div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="launch_attacker">
+            <div class="cmd-num">04</div>
+            <div class="cmd-body"><div class="cmd-label">Launch Attacker Node</div><code class="cmd-code">docker run --name attacker_node --network lab_net --ip 10.0.0.3 ubuntu:latest bash</code></div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="copy_scripts">
+            <div class="cmd-num">05</div>
+            <div class="cmd-body"><div class="cmd-label">Copy Attack Scripts + PHP Files</div><code class="cmd-code">docker cp TestHTTPServerWithNoCRLF.py RepeatedAttack.sh attacker_node:/root/ && docker cp uploadfile.php RetrieveFromMySQL.php victim_node:/var/www/html/</code></div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="setup_db">
+            <div class="cmd-num">06</div>
+            <div class="cmd-body"><div class="cmd-label">Create Manager_db + Operator_view</div><code class="cmd-code">mysql -e "CREATE DATABASE Manager_db; USE Manager_db; CREATE TABLE operators (operator_name VARCHAR(50), equipment VARCHAR(50), deadline DATE); CREATE VIEW Operator_view AS SELECT * FROM operators;"</code></div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <h3 class="panel-title">🖥️ Terminal Output</h3>
+        <div class="terminal" id="setupTerminal">
+          <div class="term-header"><span class="term-dot red"></span><span class="term-dot yellow"></span><span class="term-dot green"></span><span class="term-title">victim_node:/root#</span></div>
+          <div class="term-body" id="setupTerminalBody">
+            <div class="term-line" style="color:#64748b;font-style:italic"># Click ▶ Run on step 1 to begin.</div>
+            <div class="term-line prompt">root@victim_node:~# <span class="cursor">█</span></div>
+          </div>
+        </div>
+        <div class="setup-progress">
+          <div class="progress-label">Setup Progress</div>
+          <div class="progress-bar-outer"><div class="progress-bar-inner" id="setupProgress" style="width:0%"></div></div>
+          <div class="progress-pct" id="setupProgressPct">0 / 6 steps</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SLOW HTTP DOS TAB -->
+  <div class="tab-content" id="tab-recon">
+    <div style="background:rgba(249,115,22,0.07);border:1px solid rgba(249,115,22,0.2);border-radius:10px;padding:0.75rem 1.2rem;margin-bottom:1.2rem;font-family:'Outfit',sans-serif;font-size:0.8rem;color:#94a3b8;display:flex;align-items:center;gap:0.75rem;">
+      <span style="font-size:1.2rem">🐌</span>
+      <div><b style="color:#f97316">Slow HTTP DoS (Slowloris-style):</b> TestHTTPServerWithNoCRLF.py sends an incomplete HTTP request without the mandatory CRLF terminator. Apache keeps the connection open, exhausting its connection pool!</div>
+    </div>
+    <div class="two-col">
+      <div class="panel">
+        <h3 class="panel-title">🌐 Apache Connection Pool</h3>
+        <p class="panel-desc">Each slot = one Apache connection (max ~150). Attacker fills slots with incomplete requests using RepeatedAttack.sh. When full → new legitimate requests are rejected!</p>
+        <button class="action-btn dos-btn" id="btn-recon" onclick="runRecon()">
+          <span>▶ Launch RepeatedAttack.sh</span>
+        </button>
+        <button class="action-btn reset-btn" onclick="resetRecon()">↺ Reset</button>
+        <div class="meter-wrap">
+          <div class="meter-label"><span>Connection Pool</span><span id="meterPct">0/100</span></div>
+          <div class="meter-outer"><div class="meter-inner dos" id="dosMeter" style="width:0%"></div></div>
+        </div>
+        <div class="conn-slots" id="connSlots">
+          <!-- Filled by JS: 50 slots -->
+        </div>
+        <div style="margin-top:0.5rem;font-size:0.68rem;color:#64748b;font-family:'JetBrains Mono',monospace;" id="netstatLine">
+          run CheckNetstat.sh → monitoring connection states...
+        </div>
+      </div>
+      <div class="panel">
+        <h3 class="panel-title">🖥️ Attacker Terminal</h3>
+        <div class="terminal" id="reconTerminal">
+          <div class="term-header"><span class="term-dot red"></span><span class="term-dot yellow"></span><span class="term-dot green"></span><span class="term-title">attacker_node:/root# bash RepeatedAttack.sh</span></div>
+          <div class="term-body" id="reconTerminalBody">
+            <div class="term-line prompt">root@attacker_node:~# <span class="cursor">█</span></div>
+          </div>
+        </div>
+        <div class="terminal mt-4" style="min-height:120px;">
+          <div class="term-header"><span class="term-dot red"></span><span class="term-dot yellow"></span><span class="term-dot green"></span><span class="term-title">victim_node:/root# bash CheckNetstat.sh</span></div>
+          <div class="term-body" id="reconTerminalBody2">
+            <div class="term-line prompt">root@victim_node:~# <span class="cursor">█</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SQL INJECTION TAB -->
+  <div class="tab-content" id="tab-attack">
+    <div style="background:rgba(239,68,68,0.07);border:1px solid rgba(239,68,68,0.2);border-radius:10px;padding:0.75rem 1.2rem;margin-bottom:1.2rem;font-family:'Outfit',sans-serif;font-size:0.8rem;color:#94a3b8;display:flex;align-items:center;gap:0.75rem;">
+      <span style="font-size:1.2rem">💉</span>
+      <div><b style="color:#ef4444">SQL Injection + PHP File Upload:</b> RetrieveFromMySQL.php passes unvalidated GET params directly to PDO. UploadFile.php accepts HTML uploads and adds a PHP webshell prefix!</div>
+    </div>
+    <div class="two-col">
+      <div class="panel">
+        <h3 class="panel-title">💉 SQL Injection via GET params</h3>
+        <p class="panel-desc">RetrieveFromMySQL.php uses <code style="color:#ef4444;font-family:'JetBrains Mono'">$_GET["user"]</code> directly in <code>PDO()</code> — inject SQL via URL to bypass authentication.</p>
+        <div style="margin-bottom:0.75rem;">
+          <label style="font-size:0.7rem;color:#64748b;display:block;margin-bottom:0.35rem;">URL Attack Payload</label>
+          <select id="sqlPayload" style="width:100%;background:rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.07);border-radius:6px;color:#f1f5f9;font-family:'JetBrains Mono',monospace;font-size:0.72rem;padding:0.4rem 0.7rem;">
+            <option value="normal">Normal: ?user=alice&amp;password=secret123</option>
+            <option value="sqli">SQL Inject: ?user=root&amp;password=' OR '1'='1</option>
+            <option value="dump">Dump Tables: ?user=root&amp;password=' UNION SELECT table_name,2,3 FROM information_schema.tables-- </option>
+          </select>
+        </div>
+        <button class="action-btn sql-btn" id="btn-start-server" onclick="runVictimServer()">
+          <span>💉 Send SQL Injection</span>
+        </button>
+        <button class="action-btn reset-btn" onclick="resetAttack()">↺ Reset</button>
+        <div style="margin-top:1rem;">
+          <h4 style="font-size:0.78rem;font-weight:700;color:#f1f5f9;margin-bottom:0.5rem;">🐚 PHP File Upload Exploit</h4>
+          <p style="font-size:0.72rem;color:#94a3b8;margin-bottom:0.75rem;">uploadfile.php takes any HTML file and prepends a PHP webshell that downloads and executes a remote Perl emailer script!</p>
+          <button class="action-btn" style="background:linear-gradient(135deg,#8b5cf6,#6d28d9);color:#fff;box-shadow:0 0 20px rgba(139,92,246,0.3);" id="btn-run-client" onclick="runAttackerClient()" disabled>
+            <span>🐚 Simulate PHP Webshell Upload</span>
+          </button>
+        </div>
+      </div>
+      <div class="panel">
+        <h3 class="panel-title">🖥️ Web Server Terminal</h3>
+        <div class="terminal" style="min-height:200px;">
+          <div class="term-header"><span class="term-dot red"></span><span class="term-dot yellow"></span><span class="term-dot green"></span><span class="term-title">victim_node: Apache2 Error Log</span></div>
+          <div class="term-body" id="term-victim-attack">
+            <div class="term-line prompt">root@victim_node:~# tail -f /var/log/apache2/access.log <span class="cursor">█</span></div>
+          </div>
+        </div>
+        <div class="terminal mt-4" style="min-height:120px;">
+          <div class="term-header"><span class="term-dot red"></span><span class="term-dot yellow"></span><span class="term-dot green"></span><span class="term-title">Browser → SQL Result</span></div>
+          <div class="term-body" id="term-attacker-attack">
+            <div class="term-line prompt">GET /RetrieveFromMySQL.php?user=...&amp;password=... <span class="cursor">█</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PACKET CAPTURE TAB -->
+  <div class="tab-content" id="tab-capture">
+    <div class="panel full-panel">
+      <h3 class="panel-title">📡 TCPDump — HTTP Attack Traffic</h3>
+      <div style="background:rgba(249,115,22,0.07);border:1px solid rgba(249,115,22,0.2);border-radius:10px;padding:0.75rem 1.2rem;margin-bottom:1.2rem;font-family:'Outfit',sans-serif;font-size:0.8rem;color:#94a3b8;display:flex;align-items:center;gap:0.75rem;">
+        <span style="font-size:1.2rem">📡</span>
+        <div><b style="color:#f97316">tcpdump</b> reveals: Slow HTTP = connections stuck in ESTABLISHED state for 200 seconds. SQL injection = malformed query in GET params. PHP upload = multipart POST followed by malicious GET.</div>
+      </div>
+      <div class="capture-controls">
+        <div class="form-group inline"><label>Interface</label><select class="inp" style="min-width:80px;" disabled><option>eth0</option></select></div>
+        <button class="action-btn scan-btn" onclick="startCapture()">▶ Capture HTTP Traffic</button>
+        <button class="action-btn reset-btn" onclick="resetCapture()">↺ Clear</button>
+      </div>
+      <div class="tcpdump-cmd"><span>$</span> <code>tcpdump -i eth0 port 80 -n -A</code></div>
+      <div class="capture-table-wrapper">
+        <table class="capture-table">
+          <thead><tr><th>Time</th><th>Source</th><th>→</th><th>Destination</th><th>Protocol</th><th>Info</th></tr></thead>
+          <tbody id="captureTableBody"><tr class="empty-row"><td colspan="6">No packets captured yet. Launch the attacks on the previous tabs first.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- REPORT TAB -->
+  <div class="tab-content" id="tab-report">
+    <div class="report-panel">
+      <h3 class="panel-title">📋 Lab Report – Experiment 27</h3>
+      <div class="report-grid">
+        <div class="report-card"><div class="report-icon">🐌</div><h4>Slow HTTP DoS</h4><p>TestHTTPServerWithNoCRLF.py sends <code style="color:#f97316;font-family:'JetBrains Mono'">GET / HTTP/1.1\r\nHost: 10.0.0.8\r\n</code> without the final blank line. Apache waits indefinitely, exhausting its connection pool.</p></div>
+        <div class="report-card"><div class="report-icon">💉</div><h4>SQL Injection</h4><p>RetrieveFromMySQL.php passes <code style="color:#ef4444;font-family:'JetBrains Mono'">$_GET["user"]</code> directly to PDO constructor as a DB username — allows credential bypass and data dump via crafted URLs.</p></div>
+        <div class="report-card"><div class="report-icon">🐚</div><h4>PHP Upload Exploit</h4><p>uploadfile.php accepts HTML files and writes a PHP webshell header that runs <code style="color:#8b5cf6;font-family:'JetBrains Mono'">passthru(wget emailer; perl emailer)</code> before the user's content.</p></div>
+        <div class="report-card"><div class="report-icon">🛡️</div><h4>Countermeasures</h4><p>Slow HTTP: <code>mod_reqtimeout</code>, connection limits. SQL: Prepared statements with <code>bindParam()</code>. PHP Upload: validate MIME, restrict extensions, store outside webroot.</p></div>
+      </div>
+      <div class="report-section">
+        <h4>📊 Observation Table</h4>
+        <table class="obs-table">
+          <thead><tr><th>#</th><th>Action</th><th>Tool / Command</th><th>Observed Result</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Start Apache on victim</td><td>service apache2 start</td><td class="res-ok">✓ Apache listening on port 80</td></tr>
+            <tr><td>2</td><td>Run single slow HTTP request</td><td>python3 TestHTTPServerWithNoCRLF.py 10.0.0.8 / once</td><td class="res-warn">⚠ Connection stays ESTABLISHED for 200s</td></tr>
+            <tr><td>3</td><td>Run RepeatedAttack.sh (flood)</td><td>bash RepeatedAttack.sh</td><td class="res-err">✗ Server connection pool exhausted — DoS achieved</td></tr>
+            <tr><td>4</td><td>CheckNetstat monitors state</td><td>bash CheckNetstat.sh</td><td class="res-warn">⚠ 150+ connections in ESTABLISHED state</td></tr>
+            <tr><td>5</td><td>Normal SQL query</td><td>?user=alice&password=secret123</td><td class="res-ok">✓ Returns Alice's rows from Operator_view</td></tr>
+            <tr><td>6</td><td>SQL injection: bypass auth</td><td>?user=root&password=' OR '1'='1</td><td class="res-err">✗ All rows returned — auth bypassed!</td></tr>
+            <tr><td>7</td><td>Upload HTML file</td><td>POST /uploadfile.php (mypage.html)</td><td class="res-err">✗ mypage.php created with webshell header!</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="report-section">
+        <h4>✅ Learning Outcomes</h4>
+        <ul class="outcomes-list">
+          <li>✓ Understand Slow HTTP DoS: incomplete requests exhaust server connection pool</li>
+          <li>✓ Trace how CheckNetstat.sh monitors TCP connection states via netstat</li>
+          <li>✓ Know why CRLF (\\r\\n) terminators are critical in HTTP/1.1 protocol</li>
+          <li>✓ Identify SQL injection through unvalidated GET/POST parameters in PHP PDO</li>
+          <li>✓ Trace how PHP file upload exploit injects a webshell via file prepending</li>
+          <li>✓ Understand passthru() / system() as PHP remote code execution mechanisms</li>
+          <li>✓ Apply countermeasures: prepared statements, file upload restrictions, mod_reqtimeout</li>
+          <li>✓ Recognize connection-based DoS as distinct from bandwidth-based DDoS</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <p>Experiment 27 · Slow HTTP DoS · SQL Injection · PHP Upload Exploit · Educational Simulation Only · <span id="footerTime"></span></p>
+  <p style="margin-top:0.35rem;font-size:0.75rem;opacity:0.6;">Simulation created by <strong>Himanshu Chaudhary</strong> · Avinash Kak Course</p>
+</footer>
+
+<script src="simulation.js"></script>
+</body>
+</html>

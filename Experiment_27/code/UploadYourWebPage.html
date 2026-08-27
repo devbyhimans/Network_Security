@@ -1,0 +1,45 @@
+<html>
+
+<head><title>ACME WEB HOSTING SERVICE</title></head>
+
+<body>
+
+<center><font size="5">ACME WEB HOSTING SERVICE</font></center>
+
+<pre>
+
+</pre>
+
+This is a facility that allows you to upload your web page
+to our site.  Subsequently, your web page will be hosted by
+our site.
+
+<p>
+
+Here is how it works:  Suppose the name of the file you upload
+is <i>myfilename.html</i>, you can subsequently advertise your web
+page as
+
+<br>
+<br>
+
+&nbsp;&nbsp;&nbsp;&nbsp; http://192.168.1.105/~kak/upload/<i>myfilename.html</i>
+
+<pre>
+
+</pre>
+<form action="uploadfile.php" method="post" enctype="multipart/form-data">
+<center>
+<table border=1 width="600">
+<tr><td align="center">
+<label for="file">Filename for your web page:&nbsp;&nbsp;&nbsp;</label> 
+<input type="file" name="file" id="file" /> 
+</td></tr>
+<tr><td align="center">
+<input type="submit" name="submit" value="Submit" />
+</td></tr>
+</table>
+</center>
+</form>
+</body>
+</html>
