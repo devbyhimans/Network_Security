@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Experiment 22 – Computer Viruses &amp; Worms (FooVirus + AbraWorm)</title>
+  <meta name="description" content="Interactive simulation of computer viruses and worms — FooVirus self-replication and AbraWorm SSH propagation from Avinash Kak's Purdue University Network Security course."/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Outfit:wght@300;400;600;700;800&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="style.css"/>
+  <style>
+    #teachingOverlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.55); z-index: 9999; align-items: flex-start; justify-content: flex-end; padding: 80px 2rem 0 0; pointer-events: none; }
+    .teaching-popup { pointer-events: auto; background: rgba(3, 7, 18, 0.97); border: 1.5px solid #22c55e; border-radius: 14px; padding: 1.2rem 1.4rem; max-width: 380px; width: 100%; box-shadow: 0 8px 40px rgba(34,197,94,0.3); backdrop-filter: blur(20px); font-family: 'Outfit', sans-serif; animation: fadeInPop 0.25s ease; }
+    .popup-header { display: flex; align-items: center; gap: 0.5rem; font-size: 0.88rem; font-weight: 700; margin-bottom: 0.75rem; color: #22c55e; }
+    .popup-icon { font-size: 1.1rem; } .popup-title { flex: 1; }
+    .popup-close { background: none; border: none; color: #64748b; cursor: pointer; font-size: 0.85rem; padding: 2px 4px; border-radius: 4px; transition: color 0.2s; }
+    .popup-close:hover { color: #fff; }
+    .popup-body { font-size: 0.78rem; line-height: 1.75; color: #94a3b8; }
+    .popup-body code { background: rgba(255,255,255,0.07); border-radius: 4px; padding: 0 4px; color: #22c55e; font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; }
+    .popup-body b { color: #e2e8f0; }
+    #narrationBox { display: flex; align-items: center; position: fixed; bottom: 60px; left: 50%; transform: translateX(-50%); background: rgba(3, 7, 18, 0.95); border: 1px solid #22c55e; border-radius: 10px; padding: 0.65rem 1.2rem; max-width: 820px; width: calc(100% - 4rem); font-family: 'Outfit', sans-serif; font-size: 0.8rem; color: #22c55e; z-index: 1000; backdrop-filter: blur(20px); box-shadow: 0 4px 20px rgba(0,0,0,0.5); pointer-events: none; animation: narrationPulse 3s ease infinite; }
+    @keyframes fadeInPop { from { opacity: 0; transform: translateY(-12px) scale(0.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes narrationPulse { 0%, 100% { box-shadow: 0 4px 20px rgba(0,0,0,0.5); } 50% { box-shadow: 0 4px 30px rgba(34,197,94,0.25); } }
+  </style>
+</head>
+<body>
+
+<div id="teachingOverlay" onclick="if(event.target===this)closeTeachingPopup()"></div>
+<div id="narrationBox" style="display:none"></div>
+
+<div style="background:linear-gradient(90deg,rgba(34,197,94,0.15),rgba(139,92,246,0.15));border-bottom:1px solid rgba(34,197,94,0.25);padding:0.45rem 2rem;display:flex;align-items:center;gap:0.75rem;font-family:'Outfit',sans-serif;font-size:0.78rem;">
+  <span style="font-size:1rem;">🦠</span>
+  <span style="color:#64748b;">Simulation created by</span>
+  <strong style="background:linear-gradient(90deg,#22c55e,#8b5cf6);-webkit-background-clip:text;-webkit-text-fill-color:transparent;font-size:0.88rem;letter-spacing:0.02em;">Himanshu Chaudhary</strong>
+  <span style="color:#334155;margin-left:auto;font-family:'JetBrains Mono',monospace;font-size:0.68rem;">Experiment 22 · Network Security Lab · Avinash Kak, Purdue University</span>
+</div>
+
+<header class="site-header">
+  <div class="header-glow"></div>
+  <div class="header-inner">
+    <div class="header-badge">EXP 22</div>
+    <div class="header-text">
+      <h1>Computer Viruses &amp; Worms</h1>
+      <p>FooVirus (Self-Replicating) · AbraWorm (SSH-Based Network Worm) · Educational Only</p>
+    </div>
+    <div class="header-status" id="globalStatus">
+      <span class="status-dot idle"></span>
+      <span id="statusText">Ready</span>
+    </div>
+  </div>
+</header>
+
+<section class="network-diagram-section">
+  <h2 class="section-title">Lab Architecture — Worm Propagation Topology</h2>
+  <div class="network-diagram" id="networkDiagram">
+    <div class="host-label">Internet / Docker Network — SSH Worm Propagation</div>
+    <div class="bridge-band">
+      <span class="bridge-label">AbraWorm Attack Surface &nbsp;|&nbsp; <code>SSH Port 22</code> &nbsp;| Paramiko + SCP Libraries</span>
+    </div>
+    <div class="nodes-row">
+      <div class="node-card attacker-card" id="attackerCard">
+        <div class="node-icon">🦠</div>
+        <div class="node-name">Infected Host</div>
+        <div class="node-ip">xxx.xxx.xxx.xxx</div>
+        <div class="node-tag">worm_origin</div>
+        <div class="node-caps">AbraWorm.py running</div>
+        <div style="font-size:0.64rem;color:#22c55e;margin-top:4px">SSH brute-force + exfiltration</div>
+        <div class="node-indicator" id="attackerIndicator"></div>
+      </div>
+
+      <div class="packet-lane" id="packetLane">
+        <div class="lane-line"></div>
+        <div class="packets-container" id="packetsContainer"></div>
+        <div class="lane-label" id="laneLabel">SSH + SCP Channel (Paramiko)</div>
+      </div>
+
+      <div class="node-card victim-card" id="victimCard">
+        <div class="node-icon">💻</div>
+        <div class="node-name">Target Host</div>
+        <div class="node-ip">yyy.yyy.yyy.yyy</div>
+        <div class="node-tag">victim_node</div>
+        <div class="node-caps">SSH Server — Port 22</div>
+        <div style="font-size:0.64rem;color:#8b5cf6;margin-top:4px">Contains 'abracadabra' files</div>
+        <div class="node-indicator" id="victimIndicator"></div>
+      </div>
+    </div>
+
+    <div class="stats-strip" id="statsStrip">
+      <div class="stat-box"><span class="stat-label">SSH Attempts</span><span class="stat-value" id="statPackets">0</span></div>
+      <div class="stat-box"><span class="stat-label">Phase</span><span class="stat-value" id="statPhase">Idle</span></div>
+      <div class="stat-box"><span class="stat-label">Files Found</span><span class="stat-value" id="statProxy">0</span></div>
+      <div class="stat-box"><span class="stat-label">Hosts Infected</span><span class="stat-value" id="statServer">0</span></div>
+    </div>
+  </div>
+
+  <div style="display:flex;gap:1.5rem;justify-content:center;flex-wrap:wrap;margin:0.75rem 0;font-family:'Outfit',sans-serif;font-size:0.72rem;color:#64748b;">
+    <span>🟢 <b style="color:#22c55e">Green dot</b> = SSH probe packet</span>
+    <span>🔴 <b style="color:#ef4444">Red dot</b> = Worm payload deposited</span>
+    <span>🔵 <b style="color:#06b6d4">Cyan dot</b> = File exfiltration (SCP)</span>
+    <span>💡 <b style="color:#f59e0b">Yellow popups</b> = Teaching explanations</span>
+  </div>
+</section>
+
+<section class="lab-section">
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="setup" id="tabSetup">⚙️ Setup</button>
+    <button class="tab-btn" data-tab="recon" id="tabRecon">🔍 FooVirus Demo</button>
+    <button class="tab-btn" data-tab="attack" id="tabAttack">🦠 AbraWorm Attack</button>
+    <button class="tab-btn" data-tab="capture" id="tabCapture">📡 Packet Capture</button>
+    <button class="tab-btn" data-tab="report" id="tabReport">📋 Report</button>
+  </div>
+
+  <!-- SETUP TAB -->
+  <div class="tab-content active" id="tab-setup">
+    <div style="background:rgba(34,197,94,0.07);border:1px solid rgba(34,197,94,0.2);border-radius:10px;padding:0.75rem 1.2rem;margin-bottom:1.2rem;font-family:'Outfit',sans-serif;font-size:0.8rem;color:#94a3b8;display:flex;align-items:center;gap:0.75rem;">
+      <span style="font-size:1.2rem">🎓</span>
+      <div><b style="color:#22c55e">Teaching Mode Active:</b> Click each ▶ Run button to set up the worm lab. Study how AbraWorm propagates over SSH!</div>
+    </div>
+    <div class="two-col">
+      <div class="panel">
+        <h3 class="panel-title">🐳 Docker Lab Setup</h3>
+        <p class="panel-desc">Build the isolated SSH lab where AbraWorm can safely propagate.</p>
+        <div class="cmd-list" id="setupCmdList">
+          <div class="cmd-item" data-cmd="create_network">
+            <div class="cmd-num">01</div>
+            <div class="cmd-body"><div class="cmd-label">Create Bridge Network</div><code class="cmd-code">docker network create --subnet=10.0.0.0/24 lab_net</code></div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="launch_worm">
+            <div class="cmd-num">02</div>
+            <div class="cmd-body"><div class="cmd-label">Launch Worm Origin Node</div><code class="cmd-code">docker run --name worm_node --network lab_net --ip 10.0.0.3 ubuntu:latest bash</code></div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="launch_victim">
+            <div class="cmd-num">03</div>
+            <div class="cmd-body"><div class="cmd-label">Launch Victim SSH Node</div><code class="cmd-code">docker run --name victim_node --network lab_net --ip 10.0.0.8 ubuntu:latest bash</code></div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="install_tools">
+            <div class="cmd-num">04</div>
+            <div class="cmd-body"><div class="cmd-label">Install Python + Paramiko + SCP</div><code class="cmd-code">apt install -y python3 openssh-server && pip3 install paramiko scp</code></div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+          <div class="cmd-item" data-cmd="plant_files">
+            <div class="cmd-num">05</div>
+            <div class="cmd-body"><div class="cmd-label">Plant 'abracadabra' Files on Victim</div><code class="cmd-code">echo "abracadabra secret data" > /root/secret1.txt && echo "abracadabra key" > /root/data.txt</code></div>
+            <button class="cmd-run-btn" onclick="runSetupCmd(this)">▶ Run</button>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <h3 class="panel-title">🖥️ Terminal Output</h3>
+        <div class="terminal" id="setupTerminal">
+          <div class="term-header"><span class="term-dot red"></span><span class="term-dot yellow"></span><span class="term-dot green"></span><span class="term-title">worm_node:/root#</span></div>
+          <div class="term-body" id="setupTerminalBody">
+            <div class="term-line" style="color:#64748b;font-style:italic"># Click ▶ Run on step 1 to begin.</div>
+            <div class="term-line prompt">root@worm_node:~# <span class="cursor">█</span></div>
+          </div>
+        </div>
+        <div class="setup-progress">
+          <div class="progress-label">Setup Progress</div>
+          <div class="progress-bar-outer"><div class="progress-bar-inner" id="setupProgress" style="width:0%"></div></div>
+          <div class="progress-pct" id="setupProgressPct">0 / 5 steps</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FOOVIRUS TAB -->
+  <div class="tab-content" id="tab-recon">
+    <div style="background:rgba(239,68,68,0.07);border:1px solid rgba(239,68,68,0.2);border-radius:10px;padding:0.75rem 1.2rem;margin-bottom:1.2rem;font-family:'Outfit',sans-serif;font-size:0.8rem;color:#94a3b8;display:flex;align-items:center;gap:0.75rem;">
+      <span style="font-size:1.2rem">🔴</span>
+      <div><b style="color:#ef4444">Phase 1 — FooVirus:</b> A self-replicating virus that prepends itself to all <code style="font-family:'JetBrains Mono'">.foo</code> files in the current directory, then comments out the original code.</div>
+    </div>
+    <div class="two-col">
+      <div class="panel">
+        <h3 class="panel-title">🦠 FooVirus Self-Replication</h3>
+        <p class="panel-desc">Click to see FooVirus.py execute and infect all <code style="color:#ef4444;font-family:'JetBrains Mono'">.foo</code> files. Watch it read itself (lines 1–37) and prepend to targets.</p>
+        <button class="action-btn virus-btn" id="btn-recon" onclick="runRecon()">
+          <span>🔴 Run FooVirus</span>
+        </button>
+        <button class="action-btn reset-btn" onclick="resetRecon()">↺ Reset</button>
+        <div style="margin-top:1rem;">
+          <div style="font-size:0.72rem;color:#64748b;margin-bottom:0.5rem;text-transform:uppercase;letter-spacing:0.05em;">Files in Directory</div>
+          <div id="fileGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-family:'JetBrains Mono',monospace;font-size:0.65rem;">
+            <div id="fg-foovirus" style="background:rgba(34,197,94,0.1);border:1px solid rgba(34,197,94,0.3);border-radius:6px;padding:0.4rem;color:#22c55e;text-align:center;">FooVirus.py<br>🦠 origin</div>
+            <div id="fg-foo1" style="background:rgba(15,23,42,0.8);border:1px solid rgba(255,255,255,0.07);border-radius:6px;padding:0.4rem;color:#64748b;text-align:center;">program1.foo<br>✓ clean</div>
+            <div id="fg-foo2" style="background:rgba(15,23,42,0.8);border:1px solid rgba(255,255,255,0.07);border-radius:6px;padding:0.4rem;color:#64748b;text-align:center;">program2.foo<br>✓ clean</div>
+            <div id="fg-foo3" style="background:rgba(15,23,42,0.8);border:1px solid rgba(255,255,255,0.07);border-radius:6px;padding:0.4rem;color:#64748b;text-align:center;">data.foo<br>✓ clean</div>
+            <div id="fg-py" style="background:rgba(15,23,42,0.8);border:1px solid rgba(255,255,255,0.07);border-radius:6px;padding:0.4rem;color:#64748b;text-align:center;">app.py<br>— skipped</div>
+            <div id="fg-txt" style="background:rgba(15,23,42,0.8);border:1px solid rgba(255,255,255,0.07);border-radius:6px;padding:0.4rem;color:#64748b;text-align:center;">readme.txt<br>— skipped</div>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <h3 class="panel-title">🖥️ Virus Terminal</h3>
+        <div class="terminal" id="reconTerminal">
+          <div class="term-header"><span class="term-dot red"></span><span class="term-dot yellow"></span><span class="term-dot green"></span><span class="term-title">host:/root# python3 FooVirus.py</span></div>
+          <div class="term-body" id="reconTerminalBody">
+            <div class="term-line prompt">root@worm_node:~# <span class="cursor">█</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ABRAWORM ATTACK TAB -->
+  <div class="tab-content" id="tab-attack">
+    <div style="background:rgba(34,197,94,0.07);border:1px solid rgba(34,197,94,0.2);border-radius:10px;padding:0.75rem 1.2rem;margin-bottom:1.2rem;font-family:'Outfit',sans-serif;font-size:0.8rem;color:#94a3b8;display:flex;align-items:center;gap:0.75rem;">
+      <span style="font-size:1.2rem">🦠</span>
+      <div><b style="color:#22c55e">Phase 2 — AbraWorm:</b> SSH brute-force loop → find 'abracadabra' files → exfiltrate via SCP → deposit worm copy → repeat forever.</div>
+    </div>
+    <div class="two-col">
+      <div class="panel">
+        <h3 class="panel-title">🔁 Worm Propagation Map</h3>
+        <p class="panel-desc">Each node below represents a randomly scanned host. Watch the worm discover and infect targets!</p>
+        <button class="action-btn worm-btn" id="btn-start-server" onclick="runVictimServer()">
+          <span>▶ Launch AbraWorm</span>
+        </button>
+        <button class="action-btn reset-btn" onclick="resetAttack()">↺ Reset</button>
+        <div class="worm-grid" id="wormGrid">
+          <!-- Filled by JS -->
+        </div>
+      </div>
+      <div class="panel">
+        <h3 class="panel-title">🖥️ Worm Terminal</h3>
+        <button class="action-btn scan-btn" style="background:#8b5cf6;color:#fff" id="btn-run-client" onclick="runAttackerClient()" disabled>
+          <span>🦠 Debug Mode (known target)</span>
+        </button>
+        <div class="terminal mt-4" style="min-height:220px;">
+          <div class="term-header"><span class="term-dot red"></span><span class="term-dot yellow"></span><span class="term-dot green"></span><span class="term-title">worm_node:/root# python3 AbraWorm.py</span></div>
+          <div class="term-body" id="term-attacker-attack">
+            <div class="term-line prompt">root@worm_node:~# <span class="cursor">█</span></div>
+          </div>
+        </div>
+        <div class="terminal mt-4" style="min-height:120px;">
+          <div class="term-header"><span class="term-dot red"></span><span class="term-dot yellow"></span><span class="term-dot green"></span><span class="term-title">victim_node:/root# ls</span></div>
+          <div class="term-body" id="term-victim-attack">
+            <div class="term-line prompt">root@victim_node:~# <span class="cursor">█</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PACKET CAPTURE TAB -->
+  <div class="tab-content" id="tab-capture">
+    <div class="panel full-panel">
+      <h3 class="panel-title">📡 TCPDump — SSH Worm Traffic</h3>
+      <div style="background:rgba(34,197,94,0.07);border:1px solid rgba(34,197,94,0.2);border-radius:10px;padding:0.75rem 1.2rem;margin-bottom:1.2rem;font-family:'Outfit',sans-serif;font-size:0.8rem;color:#94a3b8;display:flex;align-items:center;gap:0.75rem;">
+        <span style="font-size:1.2rem">📡</span>
+        <div><b style="color:#22c55e">tcpdump</b> reveals the worm's SSH connection attempts (port 22) and SCP file transfers. The worm cycles through IPs → usernames → passwords!</div>
+      </div>
+      <div class="capture-controls">
+        <div class="form-group inline"><label>Interface</label><select class="inp" style="min-width:80px;" disabled><option>eth0</option></select></div>
+        <button class="action-btn scan-btn" onclick="startCapture()">▶ Capture SSH Traffic</button>
+        <button class="action-btn reset-btn" onclick="resetCapture()">↺ Clear</button>
+      </div>
+      <div class="tcpdump-cmd"><span>$</span> <code>tcpdump -i eth0 port 22 -n</code></div>
+      <div class="capture-table-wrapper">
+        <table class="capture-table">
+          <thead><tr><th>Time</th><th>Source</th><th>→</th><th>Destination</th><th>Protocol</th><th>Info</th></tr></thead>
+          <tbody id="captureTableBody"><tr class="empty-row"><td colspan="6">No packets captured yet. Launch AbraWorm on the Attack tab first.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- REPORT TAB -->
+  <div class="tab-content" id="tab-report">
+    <div class="report-panel">
+      <h3 class="panel-title">📋 Lab Report – Experiment 22</h3>
+      <div class="report-grid">
+        <div class="report-card"><div class="report-icon">🦠</div><h4>FooVirus</h4><p>Self-replicating virus that prepends itself to all <code style="color:#22c55e;font-family:'JetBrains Mono'">.foo</code> files using Python's <code>glob</code> + file I/O, then comments out original code.</p></div>
+        <div class="report-card"><div class="report-icon">🌐</div><h4>AbraWorm Propagation</h4><p>SSH brute-forces random IPs using synthesized usernames/passwords. Uses Paramiko for SSH and SCP for file transfer. Avoids re-infecting already infected hosts.</p></div>
+        <div class="report-card"><div class="report-icon">📂</div><h4>Exfiltration</h4><p>Searches for files containing <code style="color:#ef4444;font-family:'JetBrains Mono'">'abracadabra'</code> using <code>grep -ls</code>, exfiltrates via SCP to a designated exfiltration host.</p></div>
+        <div class="report-card"><div class="report-icon">🛡️</div><h4>Why It's Harmless</h4><p>Username/password generation algorithms are unlikely to guess real credentials. Requires Python + paramiko + scp installed on each target. Educational only.</p></div>
+      </div>
+      <div class="report-section">
+        <h4>📊 Observation Table</h4>
+        <table class="obs-table">
+          <thead><tr><th>#</th><th>Action</th><th>Tool / Command</th><th>Observed Result</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td>Run FooVirus in directory with .foo files</td><td>python3 FooVirus.py</td><td class="res-warn">⚠ All .foo files now start with virus code!</td></tr>
+            <tr><td>2</td><td>Execute an infected .foo file</td><td>python3 program1.foo</td><td class="res-warn">⚠ Virus prints message + re-infects neighbors</td></tr>
+            <tr><td>3</td><td>AbraWorm SSH brute force attempt</td><td>python3 AbraWorm.py</td><td class="res-ok">✓ Tries 3 hosts × 3 users × 3 passwords per iteration</td></tr>
+            <tr><td>4</td><td>AbraWorm: grep for 'abracadabra' on target</td><td>ssh.exec_command('grep -ls abracadabra *')</td><td class="res-ok">✓ Finds secret1.txt, data.txt</td></tr>
+            <tr><td>5</td><td>AbraWorm: SCP exfiltration</td><td>scpcon.get(target_file)</td><td class="res-ok">✓ Files downloaded to worm host</td></tr>
+            <tr><td>6</td><td>AbraWorm: deposit copy of itself</td><td>scpcon.put(sys.argv[0])</td><td class="res-ok">✓ AbraWorm.py now on victim host</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="report-section">
+        <h4>✅ Learning Outcomes</h4>
+        <ul class="outcomes-list">
+          <li>✓ Understand how a computer virus self-replicates by reading its own source code</li>
+          <li>✓ Trace the FooVirus infection mechanism via glob + file prepending</li>
+          <li>✓ Understand SSH worm propagation loop: scan → authenticate → search → exfiltrate → deposit</li>
+          <li>✓ Recognize role of Python libraries (paramiko, scp) in enabling automated SSH attacks</li>
+          <li>✓ Know why DenyHosts / fail2ban protect against SSH brute force</li>
+          <li>✓ Explain exfiltration to C2 host concept from attacker perspective</li>
+          <li>✓ Identify the conditions needed to prevent this worm from spreading</li>
+          <li>✓ Differentiate between virus (needs host file) and worm (self-propagates over network)</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <p>Experiment 22 · Computer Viruses &amp; Worms · Educational Simulation Only · <span id="footerTime"></span></p>
+  <p style="margin-top:0.35rem;font-size:0.75rem;opacity:0.6;">Simulation created by <strong>Himanshu Chaudhary</strong> · Avinash Kak Course</p>
+</footer>
+
+<script src="simulation.js"></script>
+</body>
+</html>
