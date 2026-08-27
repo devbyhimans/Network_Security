@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Network Security Labs Hub</title>
+    <meta name="description" content="Interactive browser-based network security and cryptography simulations.">
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="particles-js"></div>
+    
+    <div class="container">
+        <header>
+            <div class="logo-container">
+                <div class="shield-icon">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                    </svg>
+                </div>
+                <h1>Network Security <span>Labs</span></h1>
+            </div>
+            <p class="subtitle">Interactive simulations for network vulnerabilities, cryptography, and defense mechanisms.</p>
+        </header>
+
+        <main class="grid">
+            <!-- Experiment 16 -->
+            <a href="Experiment_16/simulation/index.html" class="card">
+                <div class="card-glow"></div>
+                <div class="card-content">
+                    <span class="exp-number">EXP 16</span>
+                    <h2>Port Scanning & DoS</h2>
+                    <p>Simulate reconnaissance using stealth SYN scans and execute a SYN Flood Denial of Service attack.</p>
+                    <div class="tags">
+                        <span>Recon</span>
+                        <span>DoS</span>
+                        <span>TCP/IP</span>
+                    </div>
+                </div>
+            </a>
+
+            <!-- Experiment 17 -->
+            <a href="Experiment_17/simulation/index.html" class="card">
+                <div class="card-glow"></div>
+                <div class="card-content">
+                    <span class="exp-number">EXP 17</span>
+                    <h2>DNS Spoofing</h2>
+                    <p>Deploy rogue DNS responses to redirect traffic, demonstrating local network cache poisoning.</p>
+                    <div class="tags">
+                        <span>MITM</span>
+                        <span>DNS</span>
+                        <span>Perl</span>
+                    </div>
+                </div>
+            </a>
+
+            <!-- Experiment 18 -->
+            <a href="Experiment_18/simulation/index.html" class="card">
+                <div class="card-glow"></div>
+                <div class="card-content">
+                    <span class="exp-number">EXP 18</span>
+                    <h2>Firewalls & iptables</h2>
+                    <p>Build a stateful packet filtering firewall from scratch using Linux iptables and a default-deny policy.</p>
+                    <div class="tags">
+                        <span>Defense</span>
+                        <span>iptables</span>
+                        <span>Linux</span>
+                    </div>
+                </div>
+            </a>
+
+            <!-- Experiment 19 -->
+            <a href="Experiment_19/simulation/index.html" class="card">
+                <div class="card-glow"></div>
+                <div class="card-content">
+                    <span class="exp-number">EXP 19</span>
+                    <h2>SOCKS Proxy Tunneling</h2>
+                    <p>Transparently route unmodified application traffic through a SOCKS5 proxy using Dante and LD_PRELOAD.</p>
+                    <div class="tags">
+                        <span>Tunnels</span>
+                        <span>SOCKS5</span>
+                        <span>Python</span>
+                    </div>
+                </div>
+            </a>
+
+            <!-- Experiment 21 -->
+            <a href="Experiment_21/simulation/index.html" class="card">
+                <div class="card-glow"></div>
+                <div class="card-content">
+                    <span class="exp-number">EXP 21</span>
+                    <h2>Stack Buffer Overflow</h2>
+                    <p>Smash the stack, bypass bounds checking, and inject shellcode to achieve arbitrary code execution.</p>
+                    <div class="tags">
+                        <span>Exploit</span>
+                        <span>x86</span>
+                        <span>Shellcode</span>
+                    </div>
+                </div>
+            </a>
+
+            <!-- Experiment 22 -->
+            <a href="Experiment_22/simulation/index.html" class="card">
+                <div class="card-glow"></div>
+                <div class="card-content">
+                    <span class="exp-number">EXP 22</span>
+                    <h2>Viruses & Worms</h2>
+                    <p>Observe the replication of a local file-infecting virus vs an autonomous SSH network worm.</p>
+                    <div class="tags">
+                        <span>Malware</span>
+                        <span>Propagation</span>
+                        <span>Python</span>
+                    </div>
+                </div>
+            </a>
+
+            <!-- Experiment 26 -->
+            <a href="Experiment_26/simulation/index.html" class="card">
+                <div class="card-glow"></div>
+                <div class="card-content">
+                    <span class="exp-number">EXP 26</span>
+                    <h2>MCMC & Small-World</h2>
+                    <p>Sample complex distributions via Metropolis-Hastings and build resilient botnet topologies.</p>
+                    <div class="tags">
+                        <span>Modeling</span>
+                        <span>MCMC</span>
+                        <span>Botnets</span>
+                    </div>
+                </div>
+            </a>
+
+            <!-- Experiment 27 -->
+            <a href="Experiment_27/simulation/index.html" class="card">
+                <div class="card-glow"></div>
+                <div class="card-content">
+                    <span class="exp-number">EXP 27</span>
+                    <h2>Web App Exploits</h2>
+                    <p>Launch Slow HTTP DoS, bypass auth via SQL Injection, and deploy a PHP webshell backdoor.</p>
+                    <div class="tags">
+                        <span>Web</span>
+                        <span>SQLi</span>
+                        <span>PHP</span>
+                    </div>
+                </div>
+            </a>
+        </main>
+        
+        <footer>
+            <p>Designed for Avinash Kak's Network Security Course Labs</p>
+        </footer>
+    </div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/particles.js@2.0.0/particles.min.js"></script>
+    <script>
+        /* Card Hover Effects */
+        document.querySelectorAll('.card').forEach(card => {
+            card.addEventListener('mousemove', e => {
+                const rect = card.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                card.style.setProperty('--mouse-x', `${x}px`);
+                card.style.setProperty('--mouse-y', `${y}px`);
+            });
+        });
+
+        /* Particles.js Configuration */
+        particlesJS('particles-js', {
+            "particles": {
+                "number": { "value": 80, "density": { "enable": true, "value_area": 800 } },
+                "color": { "value": "#6366f1" },
+                "shape": { "type": "circle" },
+                "opacity": { "value": 0.5, "random": true },
+                "size": { "value": 3, "random": true },
+                "line_linked": {
+                    "enable": true,
+                    "distance": 150,
+                    "color": "#8b5cf6",
+                    "opacity": 0.2,
+                    "width": 1
+                },
+                "move": {
+                    "enable": true,
+                    "speed": 1,
+                    "direction": "none",
+                    "random": true,
+                    "out_mode": "out"
+                }
+            },
+            "interactivity": {
+                "detect_on": "canvas",
+                "events": {
+                    "onhover": { "enable": true, "mode": "grab" },
+                    "onclick": { "enable": true, "mode": "push" },
+                    "resize": true
+                },
+                "modes": {
+                    "grab": { "distance": 140, "line_linked": { "opacity": 0.8 } }
+                }
+            },
+            "retina_detect": true
+        });
+    </script>
+</body>
+</html>
