@@ -11,202 +11,382 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
     
-    <!-- Custom CSS -->
-    <link rel="stylesheet" href="style.css">
-</head>
-<body>
-    <div id="particles-js"></div>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Outfit', 'sans-serif'],
+                        mono: ['Fira Code', 'monospace'],
+                    },
+                    colors: {
+                        brand: {
+                            400: '#a78bfa',
+                            500: '#8b5cf6',
+                            600: '#7c3aed',
+                        }
+                    },
+                    animation: {
+                        'float': 'float 6s ease-in-out infinite',
+                        'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-15px)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
     
-    <div class="container">
-        <header>
-            <div class="logo-container">
-                <div class="shield-icon">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <style>
+        body {
+            background-color: #030008; /* Deep space black */
+            color: #ffffff;
+            overflow-x: hidden;
+            margin: 0;
+        }
+
+        /* Black Hole Background Canvas */
+        #blackhole-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -1;
+            pointer-events: none;
+        }
+        
+        /* Glassmorphism Cards */
+        .glass-card {
+            background: rgba(15, 12, 25, 0.4);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+        }
+        
+        .glass-card:hover {
+            transform: translateY(-8px) scale(1.03);
+            border-color: rgba(167, 139, 250, 0.5); /* Tailwind purple-400 */
+            box-shadow: 0 0 40px rgba(139, 92, 246, 0.3); /* Tailwind purple-500 */
+            background: rgba(25, 20, 40, 0.6);
+        }
+
+        /* Shine effect on hover */
+        .glass-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: -150%;
+            width: 50%; height: 100%;
+            background: linear-gradient(to right, transparent, rgba(255,255,255,0.05), transparent);
+            transform: skewX(-25deg);
+            transition: 0.6s;
+            z-index: 1;
+        }
+        .glass-card:hover::before {
+            left: 150%;
+        }
+
+        .tag {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #d8b4fe; /* purple-300 */
+        }
+
+        .gradient-text {
+            background: linear-gradient(135deg, #ffffff 0%, #a78bfa 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .gradient-text-accent {
+            background: linear-gradient(135deg, #c084fc 0%, #ec4899 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .credits-banner {
+            background: linear-gradient(90deg, rgba(139, 92, 246, 0.1), rgba(236, 72, 153, 0.1));
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(8px);
+        }
+        
+        .fade-in-up {
+            animation: fadeInUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            opacity: 0;
+            transform: translateY(20px);
+        }
+
+        @keyframes fadeInUp {
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-brand-500 selection:text-white">
+    <!-- The Interstellar Black Hole Background -->
+    <canvas id="blackhole-canvas"></canvas>
+    
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 relative z-10">
+        
+        <!-- Header -->
+        <header class="text-center mb-20 animate-float fade-in-up">
+            <div class="inline-flex items-center justify-center space-x-4 mb-4">
+                <div class="w-16 h-16 text-brand-400 drop-shadow-[0_0_15px_rgba(167,139,250,0.6)] animate-pulse-slow">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
                     </svg>
                 </div>
-                <h1>Network Security <span>Labs</span></h1>
+                <h1 class="text-5xl md:text-7xl font-extrabold tracking-tight gradient-text">
+                    Network Security <span class="gradient-text-accent">Labs</span>
+                </h1>
             </div>
-            <p class="subtitle">Interactive simulations for network vulnerabilities, cryptography, and defense mechanisms.</p>
+            
+            <p class="text-xl text-gray-400 max-w-2xl mx-auto leading-relaxed mt-4">
+                Interactive simulations for network vulnerabilities, cryptography, and defense mechanisms.
+            </p>
         </header>
 
-        <main class="grid">
+        <!-- Main Grid -->
+        <main class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-24">
+            
             <!-- Experiment 16 -->
-            <a href="Experiment_16/simulation/index.html" class="card">
-                <div class="card-glow"></div>
-                <div class="card-content">
-                    <span class="exp-number">EXP 16</span>
-                    <h2>Port Scanning & DoS</h2>
-                    <p>Simulate reconnaissance using stealth SYN scans and execute a SYN Flood Denial of Service attack.</p>
-                    <div class="tags">
-                        <span>Recon</span>
-                        <span>DoS</span>
-                        <span>TCP/IP</span>
+            <a href="Experiment_16/simulation/index.html" class="glass-card rounded-2xl p-6 block fade-in-up" style="animation-delay: 0.1s;">
+                <div class="relative z-10">
+                    <span class="font-mono text-xs font-semibold text-brand-400 bg-brand-500/10 px-3 py-1 rounded-full mb-4 inline-block">EXP 16</span>
+                    <h2 class="text-2xl font-bold mb-3 text-white">Port Scanning & DoS</h2>
+                    <p class="text-gray-400 text-sm leading-relaxed mb-6">Simulate reconnaissance using stealth SYN scans and execute a SYN Flood Denial of Service attack.</p>
+                    <div class="flex flex-wrap gap-2 mt-auto">
+                        <span class="tag text-xs px-2 py-1 rounded-md">Recon</span>
+                        <span class="tag text-xs px-2 py-1 rounded-md">DoS</span>
+                        <span class="tag text-xs px-2 py-1 rounded-md">TCP/IP</span>
                     </div>
                 </div>
             </a>
 
             <!-- Experiment 17 -->
-            <a href="Experiment_17/simulation/index.html" class="card">
-                <div class="card-glow"></div>
-                <div class="card-content">
-                    <span class="exp-number">EXP 17</span>
-                    <h2>DNS Spoofing</h2>
-                    <p>Deploy rogue DNS responses to redirect traffic, demonstrating local network cache poisoning.</p>
-                    <div class="tags">
-                        <span>MITM</span>
-                        <span>DNS</span>
-                        <span>Perl</span>
+            <a href="Experiment_17/simulation/index.html" class="glass-card rounded-2xl p-6 block fade-in-up" style="animation-delay: 0.2s;">
+                <div class="relative z-10">
+                    <span class="font-mono text-xs font-semibold text-brand-400 bg-brand-500/10 px-3 py-1 rounded-full mb-4 inline-block">EXP 17</span>
+                    <h2 class="text-2xl font-bold mb-3 text-white">DNS Spoofing</h2>
+                    <p class="text-gray-400 text-sm leading-relaxed mb-6">Deploy rogue DNS responses to redirect traffic, demonstrating local network cache poisoning.</p>
+                    <div class="flex flex-wrap gap-2 mt-auto">
+                        <span class="tag text-xs px-2 py-1 rounded-md">MITM</span>
+                        <span class="tag text-xs px-2 py-1 rounded-md">DNS</span>
+                        <span class="tag text-xs px-2 py-1 rounded-md">Perl</span>
                     </div>
                 </div>
             </a>
 
             <!-- Experiment 18 -->
-            <a href="Experiment_18/simulation/index.html" class="card">
-                <div class="card-glow"></div>
-                <div class="card-content">
-                    <span class="exp-number">EXP 18</span>
-                    <h2>Firewalls & iptables</h2>
-                    <p>Build a stateful packet filtering firewall from scratch using Linux iptables and a default-deny policy.</p>
-                    <div class="tags">
-                        <span>Defense</span>
-                        <span>iptables</span>
-                        <span>Linux</span>
+            <a href="Experiment_18/simulation/index.html" class="glass-card rounded-2xl p-6 block fade-in-up" style="animation-delay: 0.3s;">
+                <div class="relative z-10">
+                    <span class="font-mono text-xs font-semibold text-brand-400 bg-brand-500/10 px-3 py-1 rounded-full mb-4 inline-block">EXP 18</span>
+                    <h2 class="text-2xl font-bold mb-3 text-white">Firewalls & iptables</h2>
+                    <p class="text-gray-400 text-sm leading-relaxed mb-6">Build a stateful packet filtering firewall from scratch using Linux iptables and a default-deny policy.</p>
+                    <div class="flex flex-wrap gap-2 mt-auto">
+                        <span class="tag text-xs px-2 py-1 rounded-md">Defense</span>
+                        <span class="tag text-xs px-2 py-1 rounded-md">iptables</span>
+                        <span class="tag text-xs px-2 py-1 rounded-md">Linux</span>
                     </div>
                 </div>
             </a>
 
             <!-- Experiment 19 -->
-            <a href="Experiment_19/simulation/index.html" class="card">
-                <div class="card-glow"></div>
-                <div class="card-content">
-                    <span class="exp-number">EXP 19</span>
-                    <h2>SOCKS Proxy Tunneling</h2>
-                    <p>Transparently route unmodified application traffic through a SOCKS5 proxy using Dante and LD_PRELOAD.</p>
-                    <div class="tags">
-                        <span>Tunnels</span>
-                        <span>SOCKS5</span>
-                        <span>Python</span>
+            <a href="Experiment_19/simulation/index.html" class="glass-card rounded-2xl p-6 block fade-in-up" style="animation-delay: 0.4s;">
+                <div class="relative z-10">
+                    <span class="font-mono text-xs font-semibold text-brand-400 bg-brand-500/10 px-3 py-1 rounded-full mb-4 inline-block">EXP 19</span>
+                    <h2 class="text-2xl font-bold mb-3 text-white">SOCKS Proxy</h2>
+                    <p class="text-gray-400 text-sm leading-relaxed mb-6">Transparently route unmodified application traffic through a SOCKS5 proxy using Dante and LD_PRELOAD.</p>
+                    <div class="flex flex-wrap gap-2 mt-auto">
+                        <span class="tag text-xs px-2 py-1 rounded-md">Tunnels</span>
+                        <span class="tag text-xs px-2 py-1 rounded-md">SOCKS5</span>
+                        <span class="tag text-xs px-2 py-1 rounded-md">Python</span>
                     </div>
                 </div>
             </a>
 
             <!-- Experiment 21 -->
-            <a href="Experiment_21/simulation/index.html" class="card">
-                <div class="card-glow"></div>
-                <div class="card-content">
-                    <span class="exp-number">EXP 21</span>
-                    <h2>Stack Buffer Overflow</h2>
-                    <p>Smash the stack, bypass bounds checking, and inject shellcode to achieve arbitrary code execution.</p>
-                    <div class="tags">
-                        <span>Exploit</span>
-                        <span>x86</span>
-                        <span>Shellcode</span>
+            <a href="Experiment_21/simulation/index.html" class="glass-card rounded-2xl p-6 block fade-in-up" style="animation-delay: 0.5s;">
+                <div class="relative z-10">
+                    <span class="font-mono text-xs font-semibold text-brand-400 bg-brand-500/10 px-3 py-1 rounded-full mb-4 inline-block">EXP 21</span>
+                    <h2 class="text-2xl font-bold mb-3 text-white">Buffer Overflow</h2>
+                    <p class="text-gray-400 text-sm leading-relaxed mb-6">Smash the stack, bypass bounds checking, and inject shellcode to achieve arbitrary code execution.</p>
+                    <div class="flex flex-wrap gap-2 mt-auto">
+                        <span class="tag text-xs px-2 py-1 rounded-md">Exploit</span>
+                        <span class="tag text-xs px-2 py-1 rounded-md">x86</span>
+                        <span class="tag text-xs px-2 py-1 rounded-md">Shellcode</span>
                     </div>
                 </div>
             </a>
 
             <!-- Experiment 22 -->
-            <a href="Experiment_22/simulation/index.html" class="card">
-                <div class="card-glow"></div>
-                <div class="card-content">
-                    <span class="exp-number">EXP 22</span>
-                    <h2>Viruses & Worms</h2>
-                    <p>Observe the replication of a local file-infecting virus vs an autonomous SSH network worm.</p>
-                    <div class="tags">
-                        <span>Malware</span>
-                        <span>Propagation</span>
-                        <span>Python</span>
+            <a href="Experiment_22/simulation/index.html" class="glass-card rounded-2xl p-6 block fade-in-up" style="animation-delay: 0.6s;">
+                <div class="relative z-10">
+                    <span class="font-mono text-xs font-semibold text-brand-400 bg-brand-500/10 px-3 py-1 rounded-full mb-4 inline-block">EXP 22</span>
+                    <h2 class="text-2xl font-bold mb-3 text-white">Viruses & Worms</h2>
+                    <p class="text-gray-400 text-sm leading-relaxed mb-6">Observe the replication of a local file-infecting virus vs an autonomous SSH network worm.</p>
+                    <div class="flex flex-wrap gap-2 mt-auto">
+                        <span class="tag text-xs px-2 py-1 rounded-md">Malware</span>
+                        <span class="tag text-xs px-2 py-1 rounded-md">Propagation</span>
+                        <span class="tag text-xs px-2 py-1 rounded-md">Python</span>
                     </div>
                 </div>
             </a>
 
             <!-- Experiment 26 -->
-            <a href="Experiment_26/simulation/index.html" class="card">
-                <div class="card-glow"></div>
-                <div class="card-content">
-                    <span class="exp-number">EXP 26</span>
-                    <h2>MCMC & Small-World</h2>
-                    <p>Sample complex distributions via Metropolis-Hastings and build resilient botnet topologies.</p>
-                    <div class="tags">
-                        <span>Modeling</span>
-                        <span>MCMC</span>
-                        <span>Botnets</span>
+            <a href="Experiment_26/simulation/index.html" class="glass-card rounded-2xl p-6 block fade-in-up" style="animation-delay: 0.7s;">
+                <div class="relative z-10">
+                    <span class="font-mono text-xs font-semibold text-brand-400 bg-brand-500/10 px-3 py-1 rounded-full mb-4 inline-block">EXP 26</span>
+                    <h2 class="text-2xl font-bold mb-3 text-white">MCMC & Small-World</h2>
+                    <p class="text-gray-400 text-sm leading-relaxed mb-6">Sample complex distributions via Metropolis-Hastings and build resilient botnet topologies.</p>
+                    <div class="flex flex-wrap gap-2 mt-auto">
+                        <span class="tag text-xs px-2 py-1 rounded-md">Modeling</span>
+                        <span class="tag text-xs px-2 py-1 rounded-md">MCMC</span>
+                        <span class="tag text-xs px-2 py-1 rounded-md">Botnets</span>
                     </div>
                 </div>
             </a>
 
             <!-- Experiment 27 -->
-            <a href="Experiment_27/simulation/index.html" class="card">
-                <div class="card-glow"></div>
-                <div class="card-content">
-                    <span class="exp-number">EXP 27</span>
-                    <h2>Web App Exploits</h2>
-                    <p>Launch Slow HTTP DoS, bypass auth via SQL Injection, and deploy a PHP webshell backdoor.</p>
-                    <div class="tags">
-                        <span>Web</span>
-                        <span>SQLi</span>
-                        <span>PHP</span>
+            <a href="Experiment_27/simulation/index.html" class="glass-card rounded-2xl p-6 block fade-in-up" style="animation-delay: 0.8s;">
+                <div class="relative z-10">
+                    <span class="font-mono text-xs font-semibold text-brand-400 bg-brand-500/10 px-3 py-1 rounded-full mb-4 inline-block">EXP 27</span>
+                    <h2 class="text-2xl font-bold mb-3 text-white">Web App Exploits</h2>
+                    <p class="text-gray-400 text-sm leading-relaxed mb-6">Launch Slow HTTP DoS, bypass auth via SQL Injection, and deploy a PHP webshell backdoor.</p>
+                    <div class="flex flex-wrap gap-2 mt-auto">
+                        <span class="tag text-xs px-2 py-1 rounded-md">Web</span>
+                        <span class="tag text-xs px-2 py-1 rounded-md">SQLi</span>
+                        <span class="tag text-xs px-2 py-1 rounded-md">PHP</span>
                     </div>
                 </div>
             </a>
+            
         </main>
         
-        <footer>
-            <p>Designed for Avinash Kak's Network Security Course Labs</p>
+        <!-- Credits Footer -->
+        <footer class="fade-in-up" style="animation-delay: 1s;">
+            <div class="credits-banner rounded-2xl p-8 max-w-4xl mx-auto text-center shadow-2xl relative overflow-hidden">
+                <!-- Decorative glow -->
+                <div class="absolute top-0 left-1/2 -translate-x-1/2 w-3/4 h-full bg-brand-500/10 blur-[50px] -z-10"></div>
+                
+                <h3 class="text-2xl font-bold text-white mb-2">Acknowledgments & Credits</h3>
+                <p class="text-gray-300 mb-6">
+                    All original course material, concepts, and underlying code for these experiments are credited to 
+                    <strong class="text-white">Avinash Kak</strong>, the primary author and creator of the Network Security course at Purdue University.
+                </p>
+                <div class="h-px w-24 bg-brand-500/30 mx-auto mb-6"></div>
+                <p class="text-gray-400 text-sm flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4 text-brand-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>
+                    Simulations engineered and built by <span class="font-bold text-white tracking-wide">HIMANSHU</span>
+                </p>
+            </div>
         </footer>
     </div>
 
-    <!-- Scripts -->
-    <script src="https://cdn.jsdelivr.net/npm/particles.js@2.0.0/particles.min.js"></script>
+    <!-- Black Hole Interstellar Canvas Script -->
     <script>
-        /* Card Hover Effects */
-        document.querySelectorAll('.card').forEach(card => {
-            card.addEventListener('mousemove', e => {
-                const rect = card.getBoundingClientRect();
-                const x = e.clientX - rect.left;
-                const y = e.clientY - rect.top;
-                card.style.setProperty('--mouse-x', `${x}px`);
-                card.style.setProperty('--mouse-y', `${y}px`);
-            });
-        });
+        const canvas = document.getElementById('blackhole-canvas');
+        const ctx = canvas.getContext('2d', { alpha: false });
+        
+        let width, height, cx, cy;
+        const particles = [];
+        const numParticles = window.innerWidth > 768 ? 2000 : 800; // Optimize for mobile
+        
+        // Resize handler
+        function resize() {
+            width = canvas.width = window.innerWidth;
+            height = canvas.height = window.innerHeight;
+            cx = width / 2;
+            cy = height / 2;
+        }
+        window.addEventListener('resize', resize);
+        resize();
 
-        /* Particles.js Configuration */
-        particlesJS('particles-js', {
-            "particles": {
-                "number": { "value": 80, "density": { "enable": true, "value_area": 800 } },
-                "color": { "value": "#6366f1" },
-                "shape": { "type": "circle" },
-                "opacity": { "value": 0.5, "random": true },
-                "size": { "value": 3, "random": true },
-                "line_linked": {
-                    "enable": true,
-                    "distance": 150,
-                    "color": "#8b5cf6",
-                    "opacity": 0.2,
-                    "width": 1
-                },
-                "move": {
-                    "enable": true,
-                    "speed": 1,
-                    "direction": "none",
-                    "random": true,
-                    "out_mode": "out"
+        // Initialize accretion disk particles
+        for (let i = 0; i < numParticles; i++) {
+            particles.push({
+                angle: Math.random() * Math.PI * 2,
+                // Logarithmic distribution: more particles closer to the center
+                radius: 110 + Math.pow(Math.random(), 2.5) * 800,
+                speed: 0.002 + Math.random() * 0.015,
+                size: Math.random() * 2.0 + 0.2,
+                // Color mapping: Inner disk is hot (blue/white), outer disk is cool (purple/orange)
+                hue: Math.random() > 0.5 ? 260 + Math.random() * 40 : 20 + Math.random() * 30,
+                alpha: Math.random() * 0.8
+            });
+        }
+
+        // Animation Loop
+        function draw() {
+            // Smear effect to create motion trails
+            ctx.fillStyle = 'rgba(3, 0, 8, 0.15)'; 
+            ctx.fillRect(0, 0, width, height);
+            
+            // Sort particles by Y to simulate 3D depth (draw back first, then front)
+            // For a black hole, we draw the back of the disk, then the black hole, then the front.
+            // To keep performance high, we'll draw all particles but use globalCompositeOperation
+            
+            ctx.globalCompositeOperation = 'screen';
+            
+            particles.forEach(p => {
+                // Closer particles orbit much faster (Kepler's third law approximation)
+                const speedMult = (1000 / p.radius) * p.speed;
+                p.angle -= speedMult;
+                
+                // 3D Tilt perspective (Accretion disk)
+                const x = cx + Math.cos(p.angle) * p.radius;
+                const y = cy + Math.sin(p.angle) * p.radius * 0.35; // Squash Y axis
+                
+                // Intensity based on distance to center
+                const dist = Math.sqrt((x-cx)**2 + (y-cy)**2);
+                let intensity = Math.max(0, 1 - (dist / 600));
+                
+                // Photons close to the event horizon blue-shift and get incredibly bright
+                if (p.radius < 150) {
+                    p.hue = 200 + Math.random() * 40; // Shift to electric blue/cyan
+                    intensity *= 1.5;
                 }
-            },
-            "interactivity": {
-                "detect_on": "canvas",
-                "events": {
-                    "onhover": { "enable": true, "mode": "grab" },
-                    "onclick": { "enable": true, "mode": "push" },
-                    "resize": true
-                },
-                "modes": {
-                    "grab": { "distance": 140, "line_linked": { "opacity": 0.8 } }
-                }
-            },
-            "retina_detect": true
-        });
+                
+                ctx.beginPath();
+                ctx.arc(x, y, p.size, 0, Math.PI * 2);
+                ctx.fillStyle = `hsla(${p.hue}, 90%, 65%, ${p.alpha * intensity})`;
+                ctx.fill();
+            });
+            
+            ctx.globalCompositeOperation = 'source-over';
+            
+            // 1. The Event Horizon (The Void)
+            ctx.beginPath();
+            ctx.arc(cx, cy, 90, 0, Math.PI * 2);
+            ctx.fillStyle = '#000000';
+            ctx.fill();
+            
+            // 2. Gravitational Lensing Halo (Photon Sphere)
+            const gradient = ctx.createRadialGradient(cx, cy, 88, cx, cy, 140);
+            gradient.addColorStop(0, 'rgba(0,0,0,1)');
+            gradient.addColorStop(0.1, 'rgba(200, 200, 255, 0.8)'); // Bright photon ring
+            gradient.addColorStop(0.4, 'rgba(139, 92, 246, 0.4)'); // Purple corona
+            gradient.addColorStop(1, 'rgba(139, 92, 246, 0)');
+            
+            ctx.beginPath();
+            ctx.arc(cx, cy, 140, 0, Math.PI * 2);
+            ctx.fillStyle = gradient;
+            ctx.fill();
+
+            requestAnimationFrame(draw);
+        }
+        
+        // Start universe
+        draw();
     </script>
 </body>
 </html>
