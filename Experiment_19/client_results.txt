@@ -1,0 +1,12 @@
+Welcome to DemoExptServer.py; type help for command list.
+
+Command? date
+Thu Aug 20 06:15:23 2026
+
+Command? ls -al
+total 16
+drwx------ 1 root root 4096 Aug 20 06:14 .
+drwxr-xr-x 1 root root 4096 Aug 20 06:14 ..
+-rwxrwxr-x 1 root root 4256 Aug 20 06:14 DemoExptServer.py
+
+Command? quit

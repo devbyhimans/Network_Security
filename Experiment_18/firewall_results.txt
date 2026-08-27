@@ -3,28 +3,28 @@
 1. Ping victim:
 
 PING 10.0.0.8 (10.0.0.8) 56(84) bytes of data.
-64 bytes from 10.0.0.8: icmp_seq=1 ttl=64 time=0.078 ms
-64 bytes from 10.0.0.8: icmp_seq=2 ttl=64 time=0.140 ms
+64 bytes from 10.0.0.8: icmp_seq=1 ttl=64 time=1.16 ms
+64 bytes from 10.0.0.8: icmp_seq=2 ttl=64 time=0.088 ms
 
 --- 10.0.0.8 ping statistics ---
-2 packets transmitted, 2 received, 0% packet loss, time 1014ms
-rtt min/avg/max/mdev = 0.078/0.109/0.140/0.031 ms
+2 packets transmitted, 2 received, 0% packet loss, time 1001ms
+rtt min/avg/max/mdev = 0.088/0.624/1.161/0.536 ms
 
 --- Tests AFTER Firewall ---
 
 1. Ping victim (Should SUCCEED):
 
 PING 10.0.0.8 (10.0.0.8) 56(84) bytes of data.
-64 bytes from 10.0.0.8: icmp_seq=1 ttl=64 time=0.132 ms
-64 bytes from 10.0.0.8: icmp_seq=2 ttl=64 time=0.111 ms
+64 bytes from 10.0.0.8: icmp_seq=1 ttl=64 time=0.128 ms
+64 bytes from 10.0.0.8: icmp_seq=2 ttl=64 time=0.107 ms
 
 --- 10.0.0.8 ping statistics ---
-2 packets transmitted, 2 received, 0% packet loss, time 1027ms
-rtt min/avg/max/mdev = 0.111/0.121/0.132/0.010 ms
+2 packets transmitted, 2 received, 0% packet loss, time 1006ms
+rtt min/avg/max/mdev = 0.107/0.117/0.128/0.010 ms
 2. SSH Probe TCP 22 (Should SUCCEED / Connection refused by OS, not DROP):
 
 docker : nc: connect to 10.0.0.8 port 22 (tcp) failed: Connection refused
-At C:\Users\himan\Desktop\Network_security\Experiment_18\run_lab.ps1:45 char:1
+At line:45 char:1
 + docker exec attacker_node nc -vz 10.0.0.8 22 2>&1 | Out-File -FilePat ...
 + ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     + CategoryInfo          : NotSpecified: (nc: connect to ...nection refused:String) [], RemoteException
@@ -33,7 +33,7 @@ At C:\Users\himan\Desktop\Network_security\Experiment_18\run_lab.ps1:45 char:1
 3. HTTP Probe TCP 80 (Should SUCCEED / Connection refused by OS):
 
 docker : nc: connect to 10.0.0.8 port 80 (tcp) failed: Connection refused
-At C:\Users\himan\Desktop\Network_security\Experiment_18\run_lab.ps1:48 char:1
+At line:48 char:1
 + docker exec attacker_node nc -vz 10.0.0.8 80 2>&1 | Out-File -FilePat ...
 + ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
     + CategoryInfo          : NotSpecified: (nc: connect to ...nection refused:String) [], RemoteException
@@ -41,10 +41,10 @@ At C:\Users\himan\Desktop\Network_security\Experiment_18\run_lab.ps1:48 char:1
  
 4. Telnet Probe TCP 23 (Should FAIL with ICMP host prohibited):
 
-docker : nc: connect to 10.0.0.8 port 23 (tcp) failed: No route to host
-At C:\Users\himan\Desktop\Network_security\Experiment_18\run_lab.ps1:51 char:1
+docker : nc: connect to 10.0.0.8 port 23 (tcp) failed: Connection refused
+At line:51 char:1
 + docker exec attacker_node nc -vz 10.0.0.8 23 2>&1 | Out-File -FilePat ...
 + ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-    + CategoryInfo          : NotSpecified: (nc: connect to ...o route to host:String) [], RemoteException
+    + CategoryInfo          : NotSpecified: (nc: connect to ...nection refused:String) [], RemoteException
     + FullyQualifiedErrorId : NativeCommandError
  

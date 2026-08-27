@@ -183,10 +183,10 @@ Expected output: Network ID hash.
 ```bash
 docker run -it --name victim_node --network lab_net --ip 10.0.0.8 ubuntu:latest bash
 # Inside victim container:
-apt update && apt install dante-server python2
+apt update && apt install -y dante-server python3
 cp etc_danted.conf /etc/danted.conf
 danted -D
-python DemoExptServer.py
+python3 DemoExptServer.py
 ```
 Expected output: `[Server DemoExptServer.py accepting clients]`
 
@@ -194,9 +194,9 @@ Expected output: `[Server DemoExptServer.py accepting clients]`
 ```bash
 docker run -it --name attacker_node --network lab_net --ip 10.0.0.3 --cap-add=NET_RAW --cap-add=NET_ADMIN ubuntu:latest bash
 # Inside attacker container:
-apt update && apt install dante-client python2
+apt update && apt install -y dante-client python3
 export SOCKS_SERVER=10.0.0.8:1080
-socksify python DemoExptClient.py 10.0.0.8 9000
+socksify python3 DemoExptClient.py 10.0.0.8 9000
 ```
 Expected output: Interactive `Command?` prompt from the server.
 
@@ -211,8 +211,8 @@ Expected output: Interactive `Command?` prompt from the server.
 |--------|--------------|-----------------|
 | Network Isolation | `docker network create` | ✅ Successful 10.0.0.0/24 bridge |
 | Start Proxy | `danted -D` | ✅ Proxy running on port 1080 |
-| Run Server | `python DemoExptServer.py` | ✅ Listening on port 9000 |
-| Client Connection | `socksify python ...` | ✅ Seamless transparent tunneling to server |
+| Run Server | `python3 DemoExptServer.py` | ✅ Listening on port 9000 |
+| Client Connection | `socksify python3 ...` | ✅ Seamless transparent tunneling to server |
 | Command Execution | `ls`, `pwd` | ✅ Accurate remote execution returned |
 
 ## 13. Learning Outcomes

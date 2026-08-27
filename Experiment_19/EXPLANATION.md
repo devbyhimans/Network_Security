@@ -39,20 +39,20 @@ Imagine you want to send a secret letter to a store named **Server Port 9000**, 
 ## 🏗️ 3. Lab Architecture & Communication Flow
 
 ```text
-+------------------------------------------------------------------+
-|                     HOST MACHINE (Windows/Linux)                 |
-|  +--------------------------------------------------------------+|
-|  |           Docker Bridge Network: lab_net (10.0.0.0/24)       ||
-|  |                                                              ||
-|  |   +-----------------+         +---------------------+       ||
-|  |   |  attacker_node  |         |     victim_node     |       ||
-|  |   |  (Client)       |         |  (Proxy & Server)   |       ||
-|  |   |  IP: 10.0.0.3   |========>|  IP: 10.0.0.8       |       ||
-|  |   |  socksify python| SOCKS5  |  danted :1080       |       ||
-|  |   |  DemoExptClient | Tunnel  |  DemoExptServer:9000|       ||
-|  |   +-----------------+         +---------------------+       ||
-|  +--------------------------------------------------------------+|
-+------------------------------------------------------------------+
++--------------------------------------------------------------------+
+|                     HOST MACHINE (Windows/Linux)                   |
+|  +--------------------------------------------------------------+  |
+|  |           Docker Bridge Network: lab_net (10.0.0.0/24)       |  |
+|  |                                                              |  |
+|  |   +-----------------+         +---------------------+        |  |
+|  |   |  attacker_node  |         |     victim_node     |        |  |
+|  |   |  (Client)       |         |  (Proxy & Server)   |        |  |
+|  |   |  IP: 10.0.0.3   |========>|  IP: 10.0.0.8       |        |  |
+|  |   |  socksify python| SOCKS5  |  danted :1080       |        |  |
+|  |   |  DemoExptClient | Tunnel  |  DemoExptServer:9000|        |  |
+|  |   +-----------------+         +---------------------+        |  |
+|  +--------------------------------------------------------------+  |
++--------------------------------------------------------------------+
 ```
 
 ---
@@ -69,21 +69,21 @@ Here is the exact packet sequence under the hood:
 
 ```text
 Client (10.0.0.3)                Dante Proxy (10.0.0.8:1080)        Target Server (10.0.0.8:9000)
-   |                                          |                                     |
-   |--- 1. TCP SYN to 1080 ------------------>|                                     |
-   |<-- 2. TCP SYN-ACK from 1080 --------------|                                     |
-   |--- 3. TCP ACK (TCP Connected to 1080) --->|                                     |
-   |                                          |                                     |
-   |--- 4. SOCKS5 Greeting (VER=5, AUTH=NONE)->|                                     |
-   |<-- 5. SOCKS5 Choice (VER=5, NO_AUTH) ----|                                     |
-   |                                          |                                     |
+   |                                            |                                     |
+   |--- 1. TCP SYN to 1080 -------------------->|                                     |
+   |<-- 2. TCP SYN-ACK from 1080 ---------------|                                     |
+   |--- 3. TCP ACK (TCP Connected to 1080) ---->|                                     |
+   |                                            |                                     |
+   |--- 4. SOCKS5 Greeting (VER=5, AUTH=NONE)-->|                                     |
+   |<-- 5. SOCKS5 Choice (VER=5, NO_AUTH) ------|                                     |
+   |                                            |                                     |
    |--- 6. SOCKS5 CONNECT (Req: 10.0.0.8:9000)->|                                     |
-   |                                          |--- 7. TCP SYN to 9000 ------------->|
-   |                                          |<-- 8. TCP SYN-ACK from 9000 --------|
-   |<-- 9. SOCKS5 Reply (SUCCESS) ------------|                                     |
-   |                                          |                                     |
-   |======= 10. TUNNEL ACTIVE: All data ("ls", "date") wrapped in SOCKS payload =====|
-   |----------------------------------------->|------------------------------------>|
+   |                                            |--- 7. TCP SYN to 9000 ------------->|
+   |                                            |<-- 8. TCP SYN-ACK from 9000 --------|
+   |<-- 9. SOCKS5 Reply (SUCCESS) --------------|                                     |
+   |                                            |                                     |
+   |======= 10. TUNNEL ACTIVE: All data ("ls", "date") wrapped in SOCKS payload ===== |
+   |------------------------------------------->|------------------------------------>|
 ```
 
 ---
