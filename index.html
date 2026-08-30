@@ -1,41 +1,41 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="dark scroll-smooth">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Network Security Labs Dashboard</title>
     
-    <!-- Fonts -->
+    <!-- Fonts: High-legibility modern sans with variable weights -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     
     <!-- Tailwind CSS -->
+    <script>
+        // Inline script to prevent FOUC (Flash of Unstyled Content) for theme toggle
+        if (localStorage.getItem('theme') === 'light' || (!('theme' in localStorage) && false)) {
+            document.documentElement.classList.remove('dark');
+        } else {
+            document.documentElement.classList.add('dark');
+        }
+    </script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
+            darkMode: 'class',
             theme: {
                 extend: {
                     fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
                         mono: ['JetBrains Mono', 'monospace'],
                     },
                     colors: {
                         cyber: {
                             purple: '#a855f7',
                             cyan: '#06b6d4',
-                            dark: '#09090b',
+                            dark: '#030014', // Deep dark-purple background
                             surface: 'rgba(255, 255, 255, 0.03)',
-                            border: 'rgba(255, 255, 255, 0.1)',
-                        }
-                    },
-                    animation: {
-                        'fade-in-up': 'fadeInUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards',
-                    },
-                    keyframes: {
-                        fadeInUp: {
-                            '0%': { opacity: '0', transform: 'translateY(20px)' },
-                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                            border: 'rgba(255, 255, 255, 0.08)',
                         }
                     }
                 }
@@ -44,46 +44,123 @@
     </script>
     
     <style>
-        body {
-            background-color: theme('colors.cyber.dark');
-            color: #f8fafc;
-            overflow-x: hidden;
-            margin: 0;
+        /* ==========================================================================
+           1. CSS Variables & Theme Token System
+           ========================================================================== */
+        :root {
+            --surface-color: rgba(0, 0, 0, 0.02);
+            --border-color: rgba(0, 0, 0, 0.08);
+            --hover-surface: rgba(0, 0, 0, 0.04);
+
+            --tag-blue-text: #2563eb;
+            --tag-red-text: #dc2626;
+            --tag-purple-text: #9333ea;
+            --tag-green-text: #16a34a;
+
+            /* Light mode warm sunrise glow */
+            --orb-center: rgba(249, 115, 22, 0.28); /* orange-500 */
+            --orb-edge: rgba(250, 204, 21, 0.12);   /* yellow-400 */
+            --orb-blend: normal;
+
+            /* Top Illuminating Half Moon - Light Mode (Glowing Orange / Amber) */
+            --moon-rim: #f97316;                   /* orange-500 */
+            --moon-core: rgba(251, 146, 60, 0.85); /* orange-400 */
+            --moon-glow-1: rgba(249, 115, 22, 0.45);
+            --moon-glow-2: rgba(251, 191, 36, 0.25);
+
+            /* Standardized timing tokens for organic motion */
+            --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+            --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+            --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+            --ease-micro: cubic-bezier(0.2, 0.8, 0.2, 1);
         }
 
-        /* Dynamic Ambient Orb that follows the mouse */
+        .dark {
+            --surface-color: rgba(255, 255, 255, 0.02);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --hover-surface: rgba(255, 255, 255, 0.04);
+
+            --tag-blue-text: #818cf8;
+            --tag-red-text: #fb7185;
+            --tag-purple-text: #e879f9;
+            --tag-green-text: #34d399;
+
+            /* Dark mode deep ambient glow */
+            --orb-center: rgba(109, 40, 217, 0.25); /* deep violet-700 */
+            --orb-edge: rgba(157, 23, 77, 0.15);   /* deep pink-800 */
+            --orb-blend: normal;
+
+            /* Top Illuminating Half Moon - Dark Mode (Glowing Pink with Deep Dark Shade) */
+            --moon-rim: #db2777;                   /* pink-600 */
+            --moon-core: rgba(244, 114, 182, 0.7); /* pink-400 */
+            --moon-glow-1: rgba(219, 39, 119, 0.4);
+            --moon-glow-2: rgba(131, 24, 67, 0.35); /* deep dark pink/magenta shade */
+        }
+
+        /* Smooth native viewport scrolling */
+        html {
+            scroll-behavior: smooth;
+        }
+
+        /* ==========================================================================
+           2. Performance-First Ambient Orb (GPU-Accelerated)
+           ========================================================================== */
         #ambient-orb {
             position: fixed;
             top: 0;
             left: 0;
-            width: 600px;
-            height: 600px;
+            width: 1000px;
+            height: 1000px;
+            margin-top: -500px;
+            margin-left: -500px;
             border-radius: 50%;
-            background: radial-gradient(circle, rgba(168, 85, 247, 0.15) 0%, rgba(6, 182, 212, 0.1) 50%, transparent 80%);
-            filter: blur(80px);
+            background: radial-gradient(circle, var(--orb-center) 0%, var(--orb-edge) 40%, transparent 70%);
+            filter: blur(90px);
             pointer-events: none;
-            z-index: -1;
-            transform: translate(-50%, -50%);
-            transition: top 0.4s ease-out, left 0.4s ease-out; /* Smooth trailing effect */
+            z-index: 0;
+            mix-blend-mode: var(--orb-blend);
+            /* Offload transform rendering directly to composite layer on GPU */
+            will-change: transform;
+            transform: translate3d(0, 0, 0);
+            backface-visibility: hidden;
         }
 
-        /* Glass Card Base */
+        /* ==========================================================================
+           3. 3D Glass Cards & Micro-Interactions
+           ========================================================================== */
         .cyber-card {
-            background: theme('colors.cyber.surface');
+            background: var(--surface-color);
             backdrop-filter: blur(16px);
             -webkit-backdrop-filter: blur(16px);
-            border: 1px solid theme('colors.cyber.border');
+            border: 1px solid var(--border-color);
             position: relative;
             overflow: hidden;
-            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            border-radius: 1rem;
+            transform-style: preserve-3d;
+            /* Will-change promotes element to own GPU compositor layer */
+            will-change: transform, box-shadow, border-color;
+            backface-visibility: hidden;
+            /* Default spring transition on mouseleave */
+            transition: 
+                transform 0.45s var(--ease-out-expo),
+                border-color 0.25s var(--ease-micro),
+                box-shadow 0.25s var(--ease-micro),
+                background-color 0.25s var(--ease-micro);
         }
 
-        /* Hover States for Card */
+        /* Hover elevation and lighting highlight */
         .cyber-card:hover {
-            transform: translateY(-6px) scale(1.02);
-            border-color: rgba(168, 85, 247, 0.4);
-            box-shadow: 0 10px 40px -10px rgba(168, 85, 247, 0.2);
-            background: rgba(255, 255, 255, 0.05);
+            border-color: rgba(139, 92, 246, 0.45);
+            box-shadow: 
+                0 20px 40px -15px rgba(139, 92, 246, 0.2),
+                0 0 0 1px rgba(139, 92, 246, 0.15);
+            background: var(--hover-surface);
+        }
+
+        /* Tactile click compression */
+        .cyber-card:active {
+            transform: scale3d(0.985, 0.985, 0.985) !important;
+            transition: transform 0.12s var(--ease-micro) !important;
         }
 
         /* Mouse Tracking Spotlight Gradient */
@@ -95,79 +172,267 @@
             width: 100%;
             height: 100%;
             background: radial-gradient(
-                600px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), 
-                rgba(168, 85, 247, 0.15),
-                transparent 40%
+                700px circle at var(--mouse-x, 50%) var(--mouse-y, 50%), 
+                var(--orb-center),
+                transparent 45%
             );
-            z-index: 0;
+            z-index: 1;
             opacity: 0;
-            transition: opacity 0.3s ease;
+            transition: opacity 0.3s var(--ease-micro);
             pointer-events: none;
+            mix-blend-mode: var(--orb-blend);
         }
 
         .cyber-card:hover::before {
             opacity: 1;
         }
 
-        /* Ensure content stays above the spotlight */
+        /* Parallax Depth: Content pops forward on 3D z-axis */
         .card-content {
             position: relative;
             z-index: 10;
+            transform: translateZ(30px);
+            transition: transform 0.35s var(--ease-out-expo);
+            backface-visibility: hidden;
         }
 
-        /* Tag Styling */
+        .cyber-card:hover .card-content {
+            transform: translateZ(45px);
+        }
+
+        /* ==========================================================================
+           4. Interactive Chips, Tags & Floating Actions
+           ========================================================================== */
         .cyber-tag {
-            transition: all 0.2s ease;
+            transition: 
+                transform 0.2s var(--ease-micro),
+                filter 0.2s var(--ease-micro),
+                box-shadow 0.2s var(--ease-micro);
             border: 1px solid transparent;
+            will-change: transform;
         }
         
         .cyber-tag:hover {
             filter: brightness(1.2);
+            transform: translateY(-2px) scale(1.03);
         }
 
-        .tag-blue { background: rgba(59, 130, 246, 0.1); color: #93c5fd; border-color: rgba(59, 130, 246, 0.2); }
-        .tag-red { background: rgba(239, 68, 68, 0.1); color: #fca5a5; border-color: rgba(239, 68, 68, 0.2); }
-        .tag-purple { background: rgba(168, 85, 247, 0.1); color: #d8b4fe; border-color: rgba(168, 85, 247, 0.2); }
-        .tag-green { background: rgba(34, 197, 94, 0.1); color: #86efac; border-color: rgba(34, 197, 94, 0.2); }
+        .cyber-tag:active {
+            transform: translateY(0) scale(0.96);
+        }
 
-        /* Staggered Animations */
-        .stagger-1 { animation-delay: 100ms; }
-        .stagger-2 { animation-delay: 200ms; }
-        .stagger-3 { animation-delay: 300ms; }
-        .stagger-4 { animation-delay: 400ms; }
-        .stagger-5 { animation-delay: 500ms; }
-        .stagger-6 { animation-delay: 600ms; }
-        .stagger-7 { animation-delay: 700ms; }
-        .stagger-8 { animation-delay: 800ms; }
+        .tag-blue { background: rgba(99, 102, 241, 0.12); color: var(--tag-blue-text); border-color: rgba(99, 102, 241, 0.25); }
+        .tag-red { background: rgba(244, 63, 94, 0.12); color: var(--tag-red-text); border-color: rgba(244, 63, 94, 0.25); }
+        .tag-purple { background: rgba(217, 70, 239, 0.12); color: var(--tag-purple-text); border-color: rgba(217, 70, 239, 0.25); }
+        .tag-green { background: rgba(16, 185, 129, 0.12); color: var(--tag-green-text); border-color: rgba(16, 185, 129, 0.25); }
+
+        /* Floating GitHub Sidebar Button */
+        #github-tab {
+            transform: translate3d(calc(100% - 3.5rem), -50%, 0);
+            transition: 
+                transform 0.35s var(--ease-out-expo),
+                box-shadow 0.3s var(--ease-micro),
+                background-color 0.2s var(--ease-micro);
+            will-change: transform, box-shadow;
+        }
+
+        #github-tab:hover {
+            transform: translate3d(0, -50%, 0);
+            box-shadow: 0 15px 35px -5px rgba(139, 92, 246, 0.35);
+        }
+
+        #github-tab:active {
+            transform: translate3d(0, -50%, 0) scale(0.97);
+        }
+
+        /* Theme Toggle Button Micro-Animation */
+        #theme-toggle {
+            transition: 
+                transform 0.25s var(--ease-spring),
+                background-color 0.2s var(--ease-micro),
+                border-color 0.2s var(--ease-micro),
+                box-shadow 0.2s var(--ease-micro);
+            will-change: transform;
+        }
+
+        #theme-toggle:hover {
+            transform: scale(1.08) rotate(8deg);
+            box-shadow: 0 0 20px rgba(168, 85, 247, 0.25);
+        }
+
+        #theme-toggle:active {
+            transform: scale(0.92) rotate(-8deg);
+        }
+
+        #theme-toggle svg {
+            transition: transform 0.4s var(--ease-spring);
+        }
+
+        #theme-toggle:hover svg {
+            transform: rotate(15deg);
+        }
+
+        /* ==========================================================================
+           5. Top Illuminating Celestial Moon (Smooth Fading Dome)
+           ========================================================================== */
+        #top-moon-container {
+            position: absolute;
+            top: 0;
+            left: 50%;
+            transform: translate3d(-50%, 0, 0);
+            width: 100%;
+            max-width: 1400px;
+            height: 600px;
+            pointer-events: none;
+            z-index: 1;
+            /* Smooth alpha mask fades the bottom of the circle completely into the background without a hard cut */
+            -webkit-mask-image: linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 40%, rgba(0,0,0,0) 100%);
+            mask-image: linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,1) 40%, rgba(0,0,0,0) 100%);
+        }
+
+        /* The glowing celestial moon / dome */
+        #top-moon {
+            position: absolute;
+            top: -260px;
+            left: 50%;
+            transform: translate3d(-50%, 0, 0);
+            width: 760px;
+            height: 760px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 50% 65%, var(--moon-core) 0%, var(--moon-rim) 35%, transparent 70%);
+            box-shadow: 
+                0 0 80px 25px var(--moon-glow-1),
+                0 0 140px 50px var(--moon-glow-2);
+            filter: blur(8px);
+            opacity: 0.92;
+            will-change: transform, opacity;
+            transition: 
+                background 0.5s var(--ease-out-expo),
+                box-shadow 0.5s var(--ease-out-expo);
+        }
+
+        /* Ambient soft blurred dome behind the moon */
+        #top-moon-aura {
+            position: absolute;
+            top: -300px;
+            left: 50%;
+            transform: translate3d(-50%, 0, 0);
+            width: 980px;
+            height: 620px;
+            border-radius: 50%;
+            background: radial-gradient(ellipse at center, var(--moon-glow-1) 0%, var(--moon-glow-2) 45%, transparent 70%);
+            filter: blur(85px);
+            opacity: 0.75;
+            pointer-events: none;
+            transition: background 0.5s var(--ease-out-expo);
+        }
+
+        /* ==========================================================================
+           6. Scroll-Triggered Reveal Animation System (IntersectionObserver)
+           ========================================================================== */
+        .reveal-item {
+            opacity: 0;
+            transform: translate3d(0, 28px, 0);
+            transition: 
+                opacity 0.65s var(--ease-out-expo),
+                transform 0.65s var(--ease-out-expo);
+            will-change: opacity, transform;
+        }
+
+        .reveal-item.is-visible {
+            opacity: 1;
+            transform: translate3d(0, 0, 0);
+        }
+
+        /* ==========================================================================
+           7. Accessibility: Reduced Motion Fallbacks
+           ========================================================================== */
+        @media (prefers-reduced-motion: reduce) {
+            html {
+                scroll-behavior: auto !important;
+            }
+            
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+                scroll-behavior: auto !important;
+            }
+
+            #ambient-orb {
+                display: none !important;
+            }
+
+            .cyber-card {
+                transform: none !important;
+                transition: none !important;
+            }
+
+            .card-content {
+                transform: none !important;
+            }
+
+            .reveal-item {
+                opacity: 1 !important;
+                transform: none !important;
+                transition: none !important;
+            }
+
+            #github-tab {
+                transform: translate3d(0, -50%, 0) !important;
+            }
+        }
     </style>
 </head>
-<body class="antialiased selection:bg-cyber-purple selection:text-white">
+<body class="bg-slate-50 dark:bg-cyber-dark text-slate-900 dark:text-slate-50 antialiased selection:bg-cyber-purple selection:text-white overflow-x-hidden m-0 transition-colors duration-500 relative">
     
+    <!-- Top Illuminating Celestial Moon (Smooth Fading Bottom) -->
+    <div id="top-moon-container" aria-hidden="true">
+        <div id="top-moon-aura"></div>
+        <div id="top-moon"></div>
+    </div>
+
+    <!-- Floating GitHub Repo Button (Side action with smooth translate reveal) -->
+    <a id="github-tab" href="https://github.com/devbyhimans/Network_Security" target="_blank" rel="noopener noreferrer" aria-label="Open Network Security GitHub Repository" class="fixed right-0 top-1/2 z-50 bg-slate-900/90 dark:bg-black/75 backdrop-blur-lg border-y border-l border-slate-700 dark:border-white/10 p-3 pr-5 rounded-l-2xl flex items-center gap-3.5 text-white group shadow-2xl">
+        <svg class="w-7 h-7 text-white group-hover:text-cyber-purple transition-colors duration-200 shrink-0" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" clip-rule="evenodd"></path>
+        </svg>
+        <span class="font-semibold text-sm whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity duration-200 tracking-wide">Materials & Code</span>
+    </a>
+
     <!-- Dynamic Ambient Orb -->
-    <div id="ambient-orb"></div>
+    <div id="ambient-orb" aria-hidden="true"></div>
     
     <div class="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12 py-20 relative z-10">
         
         <!-- Header -->
-        <header class="mb-20 animate-fade-in-up">
-            <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight text-white mb-4">
-                Network Security <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyber-purple to-cyber-cyan">Labs</span>
-            </h1>
-            <p class="text-lg text-slate-400 max-w-2xl leading-relaxed">
-                Interactive simulations for network vulnerabilities, cryptography, and defense mechanisms. 
-                Explore, exploit, and defend in a secure browser environment.
-            </p>
+        <header class="mb-20 reveal-item flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+            <div>
+                <h1 class="text-4xl md:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-4">
+                    Network Security <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyber-purple to-cyber-cyan">Labs</span>
+                </h1>
+                <p class="text-lg text-slate-600 dark:text-slate-400 max-w-2xl leading-relaxed">
+                    Interactive simulations for network vulnerabilities, cryptography, and defense mechanisms. 
+                    Explore, exploit, and defend in a secure browser environment.
+                </p>
+            </div>
+
+            <!-- Theme Toggle Button -->
+            <button id="theme-toggle" type="button" aria-label="Toggle Color Theme" class="flex items-center justify-center w-12 h-12 rounded-full bg-slate-200 dark:bg-white/5 border border-slate-300 dark:border-white/10 hover:bg-slate-300 dark:hover:bg-white/10 transition-colors z-20 cursor-pointer focus:outline-none focus:ring-2 focus:ring-cyber-purple">
+                <svg id="theme-toggle-dark-icon" class="hidden w-5 h-5 text-white" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M17.293 13.293A8 8 0 016.707 2.707a8.001 8.001 0 1010.586 10.586z"></path></svg>
+                <svg id="theme-toggle-light-icon" class="hidden w-5 h-5 text-slate-900" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M10 2a1 1 0 011 1v1a1 1 0 11-2 0V3a1 1 0 011-1zm4 8a4 4 0 11-8 0 4 4 0 018 0zm-.464 4.95l.707.707a1 1 0 001.414-1.414l-.707-.707a1 1 0 00-1.414 1.414zm2.12-10.607a1 1 0 010 1.414l-.706.707a1 1 0 11-1.414-1.414l.707-.707a1 1 0 011.414 0zM17 11a1 1 0 100-2h-1a1 1 0 100 2h1zm-7 4a1 1 0 011 1v1a1 1 0 11-2 0v-1a1 1 0 011-1zM5.05 6.464A1 1 0 106.465 5.05l-.708-.707a1 1 0 00-1.414 1.414l.707.707zm1.414 8.486l-.707.707a1 1 0 01-1.414-1.414l.707-.707a1 1 0 011.414 1.414zM4 11a1 1 0 100-2H3a1 1 0 000 2h1z" fill-rule="evenodd" clip-rule="evenodd"></path></svg>
+            </button>
         </header>
 
         <!-- Bento Grid -->
         <main class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-24">
             
             <!-- Experiment 16 -->
-            <a href="Experiment_16/simulation/index.html" class="cyber-card rounded-2xl p-8 block opacity-0 animate-fade-in-up stagger-1">
+            <a href="Experiment_16/simulation/index.html" class="cyber-card reveal-item p-8 block">
                 <div class="card-content flex flex-col h-full">
                     <span class="font-mono text-xs font-semibold text-slate-400 mb-4 tracking-wider uppercase">EXP 16</span>
-                    <h2 class="text-xl font-bold mb-3 text-slate-50">Port Scanning & DoS</h2>
-                    <p class="text-slate-400 text-sm leading-relaxed mb-8 flex-grow">Simulate reconnaissance using stealth SYN scans and execute a SYN Flood Denial of Service attack.</p>
+                    <h2 class="text-xl font-bold mb-3 text-slate-900 dark:text-slate-50">Port Scanning & DoS</h2>
+                    <p class="text-slate-600 dark:text-slate-400 text-sm leading-relaxed mb-8 flex-grow">Simulate reconnaissance using stealth SYN scans and execute a SYN Flood Denial of Service attack.</p>
                     <div class="flex flex-wrap gap-2">
                         <span class="cyber-tag tag-blue text-[11px] font-mono px-3 py-1 rounded-full">Recon</span>
                         <span class="cyber-tag tag-red text-[11px] font-mono px-3 py-1 rounded-full">DoS</span>
@@ -177,11 +442,11 @@
             </a>
 
             <!-- Experiment 17 -->
-            <a href="Experiment_17/simulation/index.html" class="cyber-card rounded-2xl p-8 block opacity-0 animate-fade-in-up stagger-2">
+            <a href="Experiment_17/simulation/index.html" class="cyber-card reveal-item p-8 block">
                 <div class="card-content flex flex-col h-full">
                     <span class="font-mono text-xs font-semibold text-slate-400 mb-4 tracking-wider uppercase">EXP 17</span>
-                    <h2 class="text-xl font-bold mb-3 text-slate-50">DNS Spoofing</h2>
-                    <p class="text-slate-400 text-sm leading-relaxed mb-8 flex-grow">Deploy rogue DNS responses to redirect traffic, demonstrating local network cache poisoning.</p>
+                    <h2 class="text-xl font-bold mb-3 text-slate-900 dark:text-slate-50">DNS Spoofing</h2>
+                    <p class="text-slate-600 dark:text-slate-400 text-sm leading-relaxed mb-8 flex-grow">Deploy rogue DNS responses to redirect traffic, demonstrating local network cache poisoning.</p>
                     <div class="flex flex-wrap gap-2">
                         <span class="cyber-tag tag-red text-[11px] font-mono px-3 py-1 rounded-full">MITM</span>
                         <span class="cyber-tag tag-blue text-[11px] font-mono px-3 py-1 rounded-full">DNS</span>
@@ -191,11 +456,11 @@
             </a>
 
             <!-- Experiment 18 -->
-            <a href="Experiment_18/simulation/index.html" class="cyber-card rounded-2xl p-8 block opacity-0 animate-fade-in-up stagger-3">
+            <a href="Experiment_18/simulation/index.html" class="cyber-card reveal-item p-8 block">
                 <div class="card-content flex flex-col h-full">
                     <span class="font-mono text-xs font-semibold text-slate-400 mb-4 tracking-wider uppercase">EXP 18</span>
-                    <h2 class="text-xl font-bold mb-3 text-slate-50">Firewalls & iptables</h2>
-                    <p class="text-slate-400 text-sm leading-relaxed mb-8 flex-grow">Build a stateful packet filtering firewall from scratch using Linux iptables and a default-deny policy.</p>
+                    <h2 class="text-xl font-bold mb-3 text-slate-900 dark:text-slate-50">Firewalls & iptables</h2>
+                    <p class="text-slate-600 dark:text-slate-400 text-sm leading-relaxed mb-8 flex-grow">Build a stateful packet filtering firewall from scratch using Linux iptables and a default-deny policy.</p>
                     <div class="flex flex-wrap gap-2">
                         <span class="cyber-tag tag-green text-[11px] font-mono px-3 py-1 rounded-full">Defense</span>
                         <span class="cyber-tag tag-blue text-[11px] font-mono px-3 py-1 rounded-full">iptables</span>
@@ -205,11 +470,11 @@
             </a>
 
             <!-- Experiment 19 -->
-            <a href="Experiment_19/simulation/index.html" class="cyber-card rounded-2xl p-8 block opacity-0 animate-fade-in-up stagger-4">
+            <a href="Experiment_19/simulation/index.html" class="cyber-card reveal-item p-8 block">
                 <div class="card-content flex flex-col h-full">
                     <span class="font-mono text-xs font-semibold text-slate-400 mb-4 tracking-wider uppercase">EXP 19</span>
-                    <h2 class="text-xl font-bold mb-3 text-slate-50">SOCKS Proxy</h2>
-                    <p class="text-slate-400 text-sm leading-relaxed mb-8 flex-grow">Transparently route unmodified application traffic through a SOCKS5 proxy using Dante and LD_PRELOAD.</p>
+                    <h2 class="text-xl font-bold mb-3 text-slate-900 dark:text-slate-50">SOCKS Proxy</h2>
+                    <p class="text-slate-600 dark:text-slate-400 text-sm leading-relaxed mb-8 flex-grow">Transparently route unmodified application traffic through a SOCKS5 proxy using Dante and LD_PRELOAD.</p>
                     <div class="flex flex-wrap gap-2">
                         <span class="cyber-tag tag-blue text-[11px] font-mono px-3 py-1 rounded-full">Tunnels</span>
                         <span class="cyber-tag tag-purple text-[11px] font-mono px-3 py-1 rounded-full">SOCKS5</span>
@@ -219,11 +484,11 @@
             </a>
 
             <!-- Experiment 21 -->
-            <a href="Experiment_21/simulation/index.html" class="cyber-card rounded-2xl p-8 block opacity-0 animate-fade-in-up stagger-5">
+            <a href="Experiment_21/simulation/index.html" class="cyber-card reveal-item p-8 block">
                 <div class="card-content flex flex-col h-full">
                     <span class="font-mono text-xs font-semibold text-slate-400 mb-4 tracking-wider uppercase">EXP 21</span>
-                    <h2 class="text-xl font-bold mb-3 text-slate-50">Buffer Overflow</h2>
-                    <p class="text-slate-400 text-sm leading-relaxed mb-8 flex-grow">Smash the stack, bypass bounds checking, and inject shellcode to achieve arbitrary code execution.</p>
+                    <h2 class="text-xl font-bold mb-3 text-slate-900 dark:text-slate-50">Buffer Overflow</h2>
+                    <p class="text-slate-600 dark:text-slate-400 text-sm leading-relaxed mb-8 flex-grow">Smash the stack, bypass bounds checking, and inject shellcode to achieve arbitrary code execution.</p>
                     <div class="flex flex-wrap gap-2">
                         <span class="cyber-tag tag-red text-[11px] font-mono px-3 py-1 rounded-full">Exploit</span>
                         <span class="cyber-tag tag-purple text-[11px] font-mono px-3 py-1 rounded-full">x86</span>
@@ -233,11 +498,11 @@
             </a>
 
             <!-- Experiment 22 -->
-            <a href="Experiment_22/simulation/index.html" class="cyber-card rounded-2xl p-8 block opacity-0 animate-fade-in-up stagger-6">
+            <a href="Experiment_22/simulation/index.html" class="cyber-card reveal-item p-8 block">
                 <div class="card-content flex flex-col h-full">
                     <span class="font-mono text-xs font-semibold text-slate-400 mb-4 tracking-wider uppercase">EXP 22</span>
-                    <h2 class="text-xl font-bold mb-3 text-slate-50">Viruses & Worms</h2>
-                    <p class="text-slate-400 text-sm leading-relaxed mb-8 flex-grow">Observe the replication of a local file-infecting virus vs an autonomous SSH network worm.</p>
+                    <h2 class="text-xl font-bold mb-3 text-slate-900 dark:text-slate-50">Viruses & Worms</h2>
+                    <p class="text-slate-600 dark:text-slate-400 text-sm leading-relaxed mb-8 flex-grow">Observe the replication of a local file-infecting virus vs an autonomous SSH network worm.</p>
                     <div class="flex flex-wrap gap-2">
                         <span class="cyber-tag tag-red text-[11px] font-mono px-3 py-1 rounded-full">Malware</span>
                         <span class="cyber-tag tag-purple text-[11px] font-mono px-3 py-1 rounded-full">Propagation</span>
@@ -247,11 +512,11 @@
             </a>
 
             <!-- Experiment 26 -->
-            <a href="Experiment_26/simulation/index.html" class="cyber-card rounded-2xl p-8 block opacity-0 animate-fade-in-up stagger-7">
+            <a href="Experiment_26/simulation/index.html" class="cyber-card reveal-item p-8 block">
                 <div class="card-content flex flex-col h-full">
                     <span class="font-mono text-xs font-semibold text-slate-400 mb-4 tracking-wider uppercase">EXP 26</span>
-                    <h2 class="text-xl font-bold mb-3 text-slate-50">MCMC & Small-World</h2>
-                    <p class="text-slate-400 text-sm leading-relaxed mb-8 flex-grow">Sample complex distributions via Metropolis-Hastings and build resilient botnet topologies.</p>
+                    <h2 class="text-xl font-bold mb-3 text-slate-900 dark:text-slate-50">MCMC & Small-World</h2>
+                    <p class="text-slate-600 dark:text-slate-400 text-sm leading-relaxed mb-8 flex-grow">Sample complex distributions via Metropolis-Hastings and build resilient botnet topologies.</p>
                     <div class="flex flex-wrap gap-2">
                         <span class="cyber-tag tag-blue text-[11px] font-mono px-3 py-1 rounded-full">Modeling</span>
                         <span class="cyber-tag tag-purple text-[11px] font-mono px-3 py-1 rounded-full">MCMC</span>
@@ -261,11 +526,11 @@
             </a>
 
             <!-- Experiment 27 -->
-            <a href="Experiment_27/simulation/index.html" class="cyber-card rounded-2xl p-8 block opacity-0 animate-fade-in-up stagger-8">
+            <a href="Experiment_27/simulation/index.html" class="cyber-card reveal-item p-8 block">
                 <div class="card-content flex flex-col h-full">
                     <span class="font-mono text-xs font-semibold text-slate-400 mb-4 tracking-wider uppercase">EXP 27</span>
-                    <h2 class="text-xl font-bold mb-3 text-slate-50">Web App Exploits</h2>
-                    <p class="text-slate-400 text-sm leading-relaxed mb-8 flex-grow">Launch Slow HTTP DoS, bypass auth via SQL Injection, and deploy a PHP webshell backdoor.</p>
+                    <h2 class="text-xl font-bold mb-3 text-slate-900 dark:text-slate-50">Web App Exploits</h2>
+                    <p class="text-slate-600 dark:text-slate-400 text-sm leading-relaxed mb-8 flex-grow">Launch Slow HTTP DoS, bypass auth via SQL Injection, and deploy a PHP webshell backdoor.</p>
                     <div class="flex flex-wrap gap-2">
                         <span class="cyber-tag tag-blue text-[11px] font-mono px-3 py-1 rounded-full">Web</span>
                         <span class="cyber-tag tag-red text-[11px] font-mono px-3 py-1 rounded-full">SQLi</span>
@@ -277,59 +542,169 @@
         </main>
         
         <!-- Credits Footer -->
-        <footer class="opacity-0 animate-fade-in-up" style="animation-delay: 900ms;">
+        <footer class="reveal-item">
             <div class="cyber-card rounded-2xl p-8 max-w-4xl mx-auto text-center">
-                <h3 class="text-xl font-semibold text-slate-50 mb-3">Acknowledgments & Credits</h3>
-                <p class="text-slate-400 text-sm leading-relaxed mb-6">
+                <h3 class="text-xl font-semibold text-slate-900 dark:text-slate-50 mb-3">Acknowledgments & Credits</h3>
+                <p class="text-slate-600 dark:text-slate-400 text-sm leading-relaxed mb-6">
                     All original course material, concepts, and underlying code for these experiments are credited to 
-                    <strong class="text-slate-200">Avinash Kak</strong>, the primary author and creator of the Network Security course at Purdue University.
+                    <strong class="text-slate-800 dark:text-slate-200">Avinash Kak</strong>, the primary author and creator of the Network Security course at Purdue University.
                 </p>
-                <div class="h-px w-32 bg-gradient-to-r from-transparent via-white/20 to-transparent mx-auto mb-6"></div>
-                <div class="flex items-center justify-center gap-2 text-slate-400 text-sm font-mono">
-                    <svg class="w-4 h-4 text-cyber-purple" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>
-                    <span>Simulations engineered and built by <span class="font-semibold text-white tracking-wide">HIMANSHU</span></span>
+                <div class="h-px w-32 bg-gradient-to-r from-transparent via-slate-400 dark:via-white/20 to-transparent mx-auto mb-6"></div>
+                <div class="flex items-center justify-center gap-2 text-slate-600 dark:text-slate-400 text-sm font-mono">
+                    <svg class="w-4 h-4 text-cyber-purple" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>
+                    <span>Simulations engineered and built by <span class="font-semibold text-slate-900 dark:text-white tracking-wide">HIMANSHU</span></span>
                 </div>
             </div>
         </footer>
     </div>
 
-    <!-- Interactive Scripts -->
+    <!-- ==========================================================================
+         7. Interactive JavaScript: High-Performance Event Loops
+         ========================================================================== -->
     <script>
-        // Ambient Background Orb Tracking
-        const ambientOrb = document.getElementById('ambient-orb');
-        let orbX = window.innerWidth / 2;
-        let orbY = window.innerHeight / 2;
-        let targetX = orbX;
-        let targetY = orbY;
+        // Check for reduced motion preference
+        const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-        document.addEventListener('mousemove', (e) => {
-            targetX = e.clientX;
-            targetY = e.clientY;
-        });
+        // Theme Toggle Logic
+        const themeToggleBtn = document.getElementById('theme-toggle');
+        const darkIcon = document.getElementById('theme-toggle-dark-icon');
+        const lightIcon = document.getElementById('theme-toggle-light-icon');
 
-        // Smooth follow logic for ambient orb (runs every frame)
-        function animateOrb() {
-            // Linear interpolation (lerp) for smooth trailing
-            orbX += (targetX - orbX) * 0.05;
-            orbY += (targetY - orbY) * 0.05;
-            
-            ambientOrb.style.left = `${orbX}px`;
-            ambientOrb.style.top = `${orbY}px`;
-            
-            requestAnimationFrame(animateOrb);
+        // Initial setup for sun/moon icons
+        if (document.documentElement.classList.contains('dark')) {
+            lightIcon.classList.remove('hidden');
+        } else {
+            darkIcon.classList.remove('hidden');
         }
-        animateOrb();
 
-        // Card Spotlight Hover Effect (Updates CSS Variables)
-        document.querySelectorAll('.cyber-card').forEach(card => {
-            card.addEventListener('mousemove', (e) => {
-                const rect = card.getBoundingClientRect();
-                const x = e.clientX - rect.left;
-                const y = e.clientY - rect.top;
-                card.style.setProperty('--mouse-x', `${x}px`);
-                card.style.setProperty('--mouse-y', `${y}px`);
-            });
+        themeToggleBtn.addEventListener('click', function() {
+            darkIcon.classList.toggle('hidden');
+            lightIcon.classList.toggle('hidden');
+
+            if (document.documentElement.classList.contains('dark')) {
+                document.documentElement.classList.remove('dark');
+                localStorage.setItem('theme', 'light');
+            } else {
+                document.documentElement.classList.add('dark');
+                localStorage.setItem('theme', 'dark');
+            }
         });
+
+        // --------------------------------------------------------------------------
+        // A. Ambient Orb: RequestAnimationFrame Linear Interpolation (60+ FPS)
+        // --------------------------------------------------------------------------
+        const ambientOrb = document.getElementById('ambient-orb');
+        
+        if (!prefersReducedMotion && ambientOrb) {
+            let orbX = window.innerWidth / 2;
+            let orbY = window.innerHeight / 2;
+            let targetX = orbX;
+            let targetY = orbY;
+            let isMoving = false;
+
+            window.addEventListener('mousemove', (e) => {
+                targetX = e.clientX;
+                targetY = e.clientY;
+                if (!isMoving) {
+                    isMoving = true;
+                    requestAnimationFrame(animateOrb);
+                }
+            }, { passive: true });
+
+            function animateOrb() {
+                // Smooth damping equation (delta lerp)
+                const dx = targetX - orbX;
+                const dy = targetY - orbY;
+
+                orbX += dx * 0.085;
+                orbY += dy * 0.085;
+                
+                // Pure 3D hardware-accelerated translation
+                ambientOrb.style.transform = `translate3d(${orbX}px, ${orbY}px, 0)`;
+                
+                // Continue loop as long as distance is noticeable to save battery/CPU idle
+                if (Math.abs(dx) > 0.1 || Math.abs(dy) > 0.1) {
+                    requestAnimationFrame(animateOrb);
+                } else {
+                    isMoving = false;
+                }
+            }
+        }
+
+        // --------------------------------------------------------------------------
+        // B. 3D Parallax & Dynamic Spotlight on Cards
+        // --------------------------------------------------------------------------
+        if (!prefersReducedMotion) {
+            document.querySelectorAll('.cyber-card').forEach(card => {
+                let rafId = null;
+
+                card.addEventListener('mousemove', (e) => {
+                    if (rafId) cancelAnimationFrame(rafId);
+
+                    rafId = requestAnimationFrame(() => {
+                        const rect = card.getBoundingClientRect();
+                        const x = e.clientX - rect.left;
+                        const y = e.clientY - rect.top;
+                        
+                        // Pass local spotlight coordinates
+                        card.style.setProperty('--mouse-x', `${x}px`);
+                        card.style.setProperty('--mouse-y', `${y}px`);
+                        
+                        // Calculate tilt angles around card center
+                        const centerX = rect.width / 2;
+                        const centerY = rect.height / 2;
+                        
+                        const maxTilt = 8; // Refined subtle angle for premium feel
+                        const rotateX = ((y - centerY) / centerY) * -maxTilt;
+                        const rotateY = ((x - centerX) / centerX) * maxTilt;
+                        
+                        card.style.transform = `perspective(1000px) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg) scale3d(1.018, 1.018, 1.018)`;
+                    });
+                }, { passive: true });
+
+                card.addEventListener('mouseenter', () => {
+                    // Remove transform transition during movement for lag-free 1:1 cursor sync
+                    card.style.transition = 'border-color 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.25s cubic-bezier(0.2, 0.8, 0.2, 1)';
+                });
+
+                card.addEventListener('mouseleave', () => {
+                    if (rafId) cancelAnimationFrame(rafId);
+                    // Smooth organic deceleration back to neutral
+                    card.style.transition = 'transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.3s ease, box-shadow 0.3s ease, background-color 0.3s ease';
+                    card.style.transform = 'perspective(1000px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)';
+                });
+            });
+        }
+
+        // --------------------------------------------------------------------------
+        // C. Scroll-Triggered Reveal via IntersectionObserver with Stagger
+        // --------------------------------------------------------------------------
+        const revealElements = document.querySelectorAll('.reveal-item');
+        
+        if ('IntersectionObserver' in window && !prefersReducedMotion) {
+            const revealObserver = new IntersectionObserver((entries, observer) => {
+                entries.forEach((entry) => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('is-visible');
+                        observer.unobserve(entry.target);
+                    }
+                });
+            }, {
+                root: null,
+                rootMargin: '0px 0px -40px 0px',
+                threshold: 0.08
+            });
+
+            revealElements.forEach((el, idx) => {
+                // Apply a natural staggered delay based on grid indexing
+                const delay = Math.min((idx % 4) * 80, 320);
+                el.style.transitionDelay = `${delay}ms`;
+                revealObserver.observe(el);
+            });
+        } else {
+            // Immediate fallback for no-JS, old browsers or prefers-reduced-motion
+            revealElements.forEach(el => el.classList.add('is-visible'));
+        }
     </script>
 </body>
 </html>
